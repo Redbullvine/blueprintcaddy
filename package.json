@@ -1,0 +1,20 @@
+{
+  "name": "blueprint-caddy-3d",
+  "version": "0.6.0",
+  "private": true,
+  "type": "module",
+  "description": "Local manual CAD and mesh sculpting workspace for Blueprint Caddy",
+  "scripts": {
+    "start": "node scripts/serve.mjs",
+    "vendor": "node scripts/vendor.mjs",
+    "previews": "node scripts/template-previews.mjs",
+    "test": "node --test tests/*.test.mjs"
+  },
+  "dependencies": {
+    "manifold-3d": "3.5.5",
+    "three": "0.187.0"
+  },
+  "devDependencies": {
+    "fflate": "^0.8.3"
+  }
+}

@@ -1,0 +1,19 @@
+{
+  "parameters": {
+    "length": 355.6,
+    "beam": 142.24,
+    "hullDepth": 52,
+    "wall": 2.4,
+    "clearance": 0.35,
+    "motorDiameter": 28,
+    "motorLength": 38,
+    "shaftTubeDiameter": 6,
+    "shaftAngle": 8,
+    "rudderPostDiameter": 3,
+    "showHardware": true
+  },
+  "hashes": {
+    "hull-bow": "bd382acb57e36401602732cb3b2f48cefadd1559e8d5af06304df3c5da30b9e3",
+    "hull-stern": "70ff2d15a9852f473341899ebe9ca63e9eb731a5fb879e5a7e3bf8bdc2caf23c"
+  }
+}

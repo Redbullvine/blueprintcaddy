@@ -1,0 +1,38 @@
+{
+  "stats": {
+    "min": [
+      -55,
+      -17.5,
+      0
+    ],
+    "max": [
+      55,
+      17.5,
+      4.699999809265137
+    ],
+    "size": [
+      110,
+      35,
+      4.699999809265137
+    ],
+    "center": [
+      0,
+      0,
+      2.3499999046325684
+    ],
+    "vertices": 819,
+    "triangles": 1634,
+    "volume": 12062.88742289414,
+    "area": 8782.820287948027,
+    "boundary": 0,
+    "nonmanifold": 0,
+    "inconsistent": 0,
+    "degenerate": 0,
+    "components": 1,
+    "closed": true
+  },
+  "fits": true,
+  "warnings": [
+    "Wall thickness, support needs, overhangs, stability and printer tolerances are not certified. Inspect every layer in Bambu Studio."
+  ]
+}

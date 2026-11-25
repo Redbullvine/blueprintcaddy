@@ -13,6 +13,8 @@
       <h1>Pallet Prep for mixed box loads, with blueprint tools tucked away when you need them.</h1>
     </div>
     <div class="header-actions">
+      <a href="#productDesigns" class="btn btn-secondary">Product Designs</a>
+      <a href="studio.html" class="btn btn-secondary">Open 3D Studio</a>
       <a href="#palletPlanner" class="btn btn-primary">Start Pallet Prep</a>
     </div>
   </header>
@@ -49,6 +51,8 @@
           <select id="templateType">
             <option value="rect-panel">Rectangular Panel</option>
             <option value="doghouse">Doghouse</option>
+            <option value="raised-bed-panel">Raised Garden Bed Panel</option>
+            <option value="lumber-bundle">Lumber Bundle (Side View)</option>
           </select>
         </label>
         <div id="templateFields" class="template-fields"></div>
@@ -195,6 +199,17 @@
           <div id="palletPatterns" class="pattern-grid"></div>
         </div>
       </div>
+    </section>
+
+    <section id="productDesigns" class="card product-designs-section">
+      <div class="product-designs-head">
+        <div>
+          <p class="kicker">Product Designs</p>
+          <h2>Product Templates</h2>
+          <p class="section-desc">Edit inputs to see the geometry update live. Generate a blueprint or cut list for any product at any quantity.</p>
+        </div>
+      </div>
+      <div id="productDesignsGrid" class="product-designs-grid"></div>
     </section>
 
     <section class="card preview-card">

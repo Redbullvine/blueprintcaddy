@@ -1,0 +1,16 @@
+import { writeFile } from 'node:fs/promises';
+import { createGeometryEngine } from '../studio/geometry.js';
+import { identity, validateProject } from '../studio/mesh.js';
+const engine=await createGeometryEngine();
+const part=(mesh,name,color)=>({id:crypto.randomUUID(),name,color,mesh,transform:identity(),sculpted:false});
+const base=part(engine.execute('primitive',{kind:'rounded',width:110,depth:35,height:3,radius:1.4}),'Rounded label base','#294f69');
+base.transform.position[2]=1.5;
+const built=engine.execute('text',{text:'DANNY',font:'sans-bold',height:14,depth:2});
+const letters=part(built.mesh,'Text · DANNY','#70e6c6');letters.kind='text';letters.textSource=built.source;letters.transform.position[2]=2.7;
+const project=validateProject({format:'blueprint-caddy-3d',version:1,title:'Editable lettered label',parts:[base,letters],reference:null,sketch:{plane:'XY',points:[],closed:false,depth:10}});
+const result=engine.execute('print',{parts:project.parts});
+if(!result.stats.closed||result.stats.components!==1||!result.fits)throw new Error('Lettered label validation failed.');
+await writeFile(new URL('../examples/lettered-label.bc3d',import.meta.url),JSON.stringify(project));
+await writeFile(new URL('../examples/lettered-label.stl',import.meta.url),new Uint8Array(result.stl));
+await writeFile(new URL('../examples/lettered-label-checks.json',import.meta.url),JSON.stringify({stats:result.stats,fits:result.fits,warnings:result.warnings},null,2));
+console.log(JSON.stringify({dimensions:result.stats.size,triangles:result.stats.triangles,closed:result.stats.closed,shells:result.stats.components}));

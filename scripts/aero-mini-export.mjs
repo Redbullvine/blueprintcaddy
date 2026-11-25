@@ -1,0 +1,41 @@
+import {mkdir,writeFile,readFile,copyFile} from 'node:fs/promises';
+import path from 'node:path';
+import {fileURLToPath} from 'node:url';
+import {createGeometryEngine} from '../studio/geometry.js';
+import {validateProject,meshStats} from '../studio/mesh.js';
+import {renderParts} from './render-mesh-preview.mjs';
+const destination=process.argv[2]?path.resolve(process.argv[2]):fileURLToPath(new URL('../../AeroMini-Cockpit-Revision/',import.meta.url));
+const supplied=process.argv[3]?JSON.parse(await readFile(path.resolve(process.argv[3]),'utf8')):{};
+const engine=await createGeometryEngine(),result=engine.execute('aeroMini',supplied),folder=path.join(destination,'stl');
+await mkdir(folder,{recursive:true});
+const project={format:'blueprint-caddy-3d',version:1,title:'Aero Mini · cockpit revision',parts:result.parts,reference:null,sketch:{plane:'XY',points:[],closed:false,depth:10},aeroMiniSource:{version:1,recipeRevision:result.recipeRevision,parameters:result.parameters,partIds:result.parts.map(p=>p.id),placement:[0,0,0]}};
+validateProject(JSON.parse(JSON.stringify(project)));
+await writeFile(path.join(destination,'Aero-Mini-master.bc3d'),JSON.stringify(project));
+await writeFile(path.join(destination,'Aero-Mini-parameters.json'),JSON.stringify(result.parameters,null,2));
+const parts=result.parts.filter(p=>p.fabrication!=='reference'),reports=[];
+for(const part of parts){
+  const exported=engine.execute('print',{parts:[part],bed:[256,256,260]});
+  const {stl,...report}=exported;reports.push({role:part.aeroMiniRole,name:part.name,...report});
+  if(!report.stats.closed||report.stats.components!==1)throw new Error(`Invalid printable component: ${part.name}`);
+  await writeFile(path.join(folder,part.aeroMiniRole+'.stl'),new Uint8Array(stl));
+}
+const printProject=structuredClone(project);printProject.parts=parts;
+printProject.aeroMiniSource.parameters.showHardware=false;printProject.aeroMiniSource.partIds=parts.map(p=>p.id);
+await writeFile(path.join(destination,'Aero-Mini-print-parts.bc3d'),JSON.stringify(validateProject(printProject)));
+const exploded=structuredClone(parts);
+for(const part of exploded){const role=part.aeroMiniRole,t=part.transform.position;
+  if(role==='hull-bow')t[0]-=30;if(role==='hull-stern')t[0]+=30;
+  if(role.startsWith('deck'))t[2]+=70;if(role.startsWith('seat'))t[2]+=100;
+  if(role==='electronics-lid')t[2]+=35;if(role==='seam-sleeve')t[1]+=90;
+  if(role.startsWith('rudder'))t[0]+=30;
+}
+await writeFile(path.join(destination,'Aero-Mini-preview.png'),renderParts(parts));
+await writeFile(path.join(destination,'Aero-Mini-exploded.png'),renderParts(exploded));
+await writeFile(path.join(destination,'Aero-Mini-layout.png'),renderParts(result.parts.filter(p=>!p.aeroMiniRole.startsWith('deck')&&!p.aeroMiniRole.startsWith('seat')&&p.aeroMiniRole!=='electronics-lid'),{view:[-.01,-.18,1]}));
+await writeFile(path.join(destination,'Aero-Mini-cockpit-review.png'),renderParts(parts,{width:1400,height:850,view:[-1.1,-1.5,2],padding:55}));
+await writeFile(path.join(destination,'Aero-Mini-top-view.png'),renderParts(parts,{width:1300,height:570,view:[0,-1e-9,1],padding:45}));
+await writeFile(path.join(destination,'Aero-Mini-motor-access.png'),renderParts(result.parts.filter(p=>!['deck-cockpit','seat-1','seat-2'].includes(p.aeroMiniRole)),{width:1200,height:750,view:[1.1,-1.4,1.8]}));
+const report={design:'Aero Mini parametric prototype',status:'Concept geometry; hardware and water testing pending',...result,parts:reports,meshMaterialVolumeCm3:reports.reduce((sum,r)=>sum+r.stats.volume,0)/1000,referenceHardware:result.parts.filter(p=>p.fabrication==='reference').map(p=>({role:p.aeroMiniRole,name:p.name,bounds:meshStats(p.mesh).size})),browserControls:'Not yet verified interactively; preview connection timed out.'};
+await writeFile(path.join(destination,'Aero-Mini-checks.json'),JSON.stringify(report,null,2));
+await copyFile(path.join(destination,'Aero-Mini-master.bc3d'),new URL('../examples/aero-mini.bc3d',import.meta.url));
+console.log(JSON.stringify({destination,printableParts:parts.length,referenceParts:project.parts.length-parts.length,allFit:reports.every(p=>p.fits),materialVolumeCm3:report.meshMaterialVolumeCm3}));

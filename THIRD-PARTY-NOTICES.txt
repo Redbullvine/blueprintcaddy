@@ -1,0 +1,42 @@
+Blueprint Caddy 3D - third-party component record
+
+Eight local outline font styles (v0.6)
+Sources: Barlow, Crimson Text, Anton, Lobster, Allerta Stencil and Rubik Mono One,
+from the official Google Fonts repository. These type designs are third-party.
+The converted/subset derivatives use distinct Caddy names and retain SIL OFL 1.1.
+Full per-family copyright and license texts: vendor/fonts/*/OFL.txt
+Detailed attribution and modification record: vendor/fonts/NOTICES.md
+Pinned upstream URLs, commit and SHA-256 hashes: vendor/fonts/sources.json
+Unmodified original TTFs and derived outline modules are included locally.
+FontTools 4.60.1 (MIT) is an optional development-time conversion tool, not a
+runtime dependency or included Python distribution. No font CDN/API is used.
+
+Three.js 0.187.0
+Source: https://github.com/mrdoob/three.js
+License: MIT. Full original text: vendor/three/LICENSE
+Used for rendering, orbit navigation, transform handles, materials and lighting.
+
+Manifold 3.5.5 (manifold-3d npm package)
+Source: https://github.com/elalish/manifold
+License: Apache-2.0. Full original text: vendor/manifold/LICENSE
+Used for solid construction, booleans, rounded solid geometry, extrusion and subdivision.
+Manifold's CrossSection implementation in this package documents use of Clipper2.
+Clipper2 source: https://github.com/AngusJohnson/Clipper2
+Clipper2 license: Boost Software License 1.0. Text: vendor/manifold/CLIPPER2-LICENSE
+License source: https://github.com/AngusJohnson/Clipper2/blob/main/LICENSE
+
+The vendored distribution contains the unmodified browser JS/WASM libraries and
+their license files. Browser controls and the pinned development packages retain
+their upstream authorship. Application code does not claim these libraries as
+internally invented. This component record is not a blanket license clearance for
+future models, datasets, hosted services or additional packages.
+
+The package-lock.json records all npm development dependencies. Only the files
+under vendor/ are needed by the new editor at runtime. Existing Blueprint Caddy
+assets and modules are retained from the user's source copy; their provenance is
+not reassigned here. No AI generation provider SDK or hosted generation API is used.
+
+Upstream technical references used during implementation:
+https://manifoldcad.org/docs/jsapi/documents/Using_Manifold.html
+https://manifoldcad.org/docs/jsapi/classes/manifold.Manifold.html
+https://threejs.org/docs/pages/TransformControls.html

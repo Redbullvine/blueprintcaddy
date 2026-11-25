@@ -1,0 +1,156 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Draw, dimension, build and sculpt real 3D models in Blueprint Caddy.">
+  <title>Blueprint Caddy · 3D Studio</title>
+  <link rel="stylesheet" href="studio/studio.css">
+  <link rel="stylesheet" href="studio/ring-designer.css">
+  <script type="importmap">{"imports":{"three":"./vendor/three/build/three.module.js"}}</script>
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="index.html" title="Open the original Blueprint Caddy tools"><span class="brand-mark">B<span>c</span></span><span>BLUEPRINT CADDY<small>3D STUDIO</small></span></a>
+    <div class="project-title"><input id="projectTitle" aria-label="Project title" maxlength="80" value="Untitled model"><span id="saveState">Local workspace</span></div>
+    <div class="top-actions"><button id="newProject">New</button><button id="openProject">Open project</button><button id="saveProject">Save project</button><button class="primary" id="checkPrint">Check & export STL</button></div>
+  </header>
+  <main class="workspace">
+    <aside class="tool-panel">
+      <div class="panel-eyebrow">MAKE IT YOURSELF <span>mm</span></div>
+      <div class="mode-tabs" role="tablist" aria-label="Workspace mode"><button data-mode="build" class="active" role="tab" aria-selected="true">Build</button><button data-mode="sketch" role="tab" aria-selected="false">Sketch</button><button data-mode="sculpt" role="tab" aria-selected="false">Sculpt</button></div>
+      <section id="buildPanel" class="mode-panel">
+        <button id="browseTemplates" class="wide template-launch"><span>Browse templates</span><small id="templateCount">Editable model starters</small></button>
+        <button id="openLettering" class="wide lettering-launch"><span class="lettering-icon">Aa</span><span>Lettering &amp; fonts<small>8 styles · solid 3D text</small></span></button>
+        <button id="openAeroMini" class="wide lettering-launch"><span class="lettering-icon">⌁</span><span>Aero Mini boat<small>Editable dimensions · separate print parts</small></span></button>
+        <button id="openClassRing" class="wide lettering-launch"><span class="lettering-icon">◇</span><span>Class ring designer<small>2019 · black, white &amp; blue · AMS</small></span></button>
+        <div class="section-rule"></div>
+        <h2>Create a solid</h2><p id="shapeCount" class="hint">Start with exact outer dimensions. Shape it from any angle.</p>
+        <label>Shape<select id="solidKind" aria-describedby="shapeDescription"></select></label>
+        <p id="shapeDescription" class="hint"></p>
+        <button id="starterSize" class="wide subtle">Use starter size</button>
+        <div class="field-row triple"><label>Width X<input id="solidWidth" type="number" value="40" min="0.1" max="1000" step="0.1"></label><label>Depth Y<input id="solidDepth" type="number" value="40" min="0.1" max="1000" step="0.1"></label><label>Height Z<input id="solidHeight" type="number" value="40" min="0.1" max="1000" step="0.1"></label></div>
+        <div id="shapeParameters"></div>
+        <button id="addSolid" class="primary wide">Add solid</button>
+        <div class="section-rule"></div><h2>Combine parts</h2><p class="hint">Select the base first. Tick other parts or Shift-click to add tools. Cutting keeps the first selection.</p>
+        <div class="button-stack"><button id="joinParts">Join selected</button><button id="cutParts">Cut second from first</button><button id="intersectParts">Keep intersection</button></div>
+        <div class="section-rule"></div><h2>Start a figure</h2><p class="hint">A solid, freestanding body blockout with a front, back and sides. Refine it with the sculpt brushes.</p><button id="figureStarter" class="wide">Add figure blockout</button>
+      </section>
+      <section id="sketchPanel" class="mode-panel" hidden>
+        <h2>Sketch to solid</h2><p class="hint">Trace a drawing or sketch on a blank plane. You control the depth.</p>
+        <button id="uploadReference" class="wide">Upload sketch reference</button>
+        <button id="practiceReference" class="wide subtle">Try a practice sketch</button>
+        <label>Drawing plane<select id="sketchPlane"><option value="XY">Top · XY</option><option value="XZ">Front · XZ</option><option value="YZ">Right · YZ</option></select></label>
+        <details id="referenceDetails"><summary>Reference image</summary><div class="details-body">
+          <label>Image width · mm<input id="referenceWidth" type="number" value="100" min="0.1" max="1000" step="0.1"></label>
+          <label>Known distance · mm<input id="knownDistance" type="number" value="50" min="0.1" max="1000" step="0.1"></label><button id="calibrateReference" class="wide">Pick two points to set scale</button>
+          <label>Opacity<input id="referenceOpacity" type="range" min="0.05" max="1" step="0.05" value="0.45"></label>
+          <label class="check-label"><input id="referenceLocked" type="checkbox" checked> Lock reference position</label>
+          <div class="field-row"><label>Offset U<input id="referenceU" type="number" value="0" step="1" disabled></label><label>Offset V<input id="referenceV" type="number" value="0" step="1" disabled></label></div>
+          <button id="removeReference" class="wide subtle">Remove reference</button>
+        </div></details>
+        <div class="section-rule"></div>
+        <label>Trace tool<select id="drawTool"><option value="polygon">Click outline points</option><option value="rectangle">Rectangle · two corners</option><option value="circle">Circle · center and radius</option><option value="edit">Move existing points</option></select></label>
+        <label>Grid snap · mm<input id="snapSize" type="number" min="0" max="100" value="1" step="0.1"></label>
+        <div class="field-row"><button id="closeSketch">Close outline</button><button id="clearSketch">Clear</button></div>
+        <p id="sketchInfo" class="hint">Click the drawing plane to add points.</p>
+        <div id="pointEditor" hidden><div class="field-row"><label>Point U<input id="pointU" type="number" step="0.1"></label><label>Point V<input id="pointV" type="number" step="0.1"></label></div><div class="field-row"><button id="applyPoint">Set point</button><button id="deletePoint">Delete point</button></div></div>
+        <label>Extrusion depth · mm<input id="extrudeDepth" type="number" min="0.1" max="1000" value="10" step="0.1"></label><button id="extrudeSketch" class="primary wide">Extrude closed outline</button>
+        <p class="footnote">One sketch guides one view. Build and sculpt the other sides in 3D.</p>
+      </section>
+      <section id="sculptPanel" class="mode-panel" hidden>
+        <h2>Shape the surface</h2><p class="hint">Select a part and drag on its surface. Orbit to work on every side.</p>
+        <button id="addSculptSphere" class="wide">Add sculpt sphere</button>
+        <div class="brush-grid" role="group" aria-label="Sculpt brush"><button data-brush="pull" class="active">Pull</button><button data-brush="push">Push</button><button data-brush="grab">Grab</button><button data-brush="smooth">Smooth</button><button data-brush="flatten">Flatten</button><button data-brush="fill">Place filler</button><button data-brush="erase">Erase material</button></div>
+        <p class="hint">Erase material: click a surface to cut a round area. Radius sets the cut size; each click can be undone.</p>
+        <div class="brush-grid"><button data-brush="sand">Sand</button><button data-brush="grind">Grind</button></div><p class="hint">Sand removes a little material and smooths. Grind removes more. These brushes work on one part at a time; Undo restores a stroke.</p>
+        <div class="brush-grid"><button data-brush="chunk">Chunk</button><button data-brush="clone">Clone</button><button data-brush="local-blend">Blend circle</button></div>
+        <p class="hint">Blend circle: click an overlapping seam. Radius controls the area; Strength controls smoothing. Undo restores the original parts.</p>
+        <p class="hint">Chunk or Clone: click a source surface, then a destination surface. Radius sets Chunk's spherical capture area. Apply makes a separate copy; use Move and Blend to position or join it.</p><button id="applyCopy" class="wide">Apply copy</button>
+        <p class="hint">Place filler: click a nearby surface to set depth, then click the gap. A separate sphere is added; move or scale it and join overlapping parts when ready.</p>
+        <button id="blendParts" class="wide">Blend selected overlapping parts</button><p class="hint">Select multiple overlapping parts in the list first. Strength controls softness across the joined shape. Undo restores the originals.</p>
+        <label>Radius · mm<input id="brushRadius" type="range" min="1" max="40" value="12" step="0.5"><output id="radiusReadout">12 mm</output></label>
+        <label>Strength<input id="brushStrength" type="range" min="0.05" max="1" value="0.35" step="0.05"><output id="strengthReadout">35%</output></label>
+        <div class="section-rule"></div><h2>Mesh resolution</h2><p class="hint">Add vertices before fine details. Subdivision keeps the current shape.</p>
+        <label>Target edge length · mm<input id="meshSpacing" type="number" min="0.5" max="100" value="3" step="0.5"></label><button id="refineMesh" class="wide">Subdivide selected</button>
+        <p class="footnote">Fixed mesh sculpting with a density limit. No automatic remeshing. Heavy strokes can fold the surface; undo and use smaller strokes.</p>
+      </section>
+      <a class="legacy-link" href="index.html">Pallet, product & blueprint tools</a>
+    </aside>
+    <section class="viewport-column" aria-label="3D editing workspace">
+      <div class="viewport-toolbar"><div class="transform-tools" role="group" aria-label="Manipulation tool"><button data-transform="select" class="active" title="Select (Q)">Select</button><button data-transform="translate" title="Move (W)">Move</button><button data-transform="rotate" title="Rotate (E)">Rotate</button><button data-transform="scale" title="Scale (R)">Scale</button></div><div class="history-tools"><button id="undo" title="Undo (Ctrl+Z)" disabled>Undo</button><button id="redo" title="Redo (Ctrl+Shift+Z)" disabled>Redo</button></div></div>
+      <div id="viewport" tabindex="0" aria-label="3D canvas. Left drag to orbit in Build, right drag to orbit in Sculpt. Scroll to zoom.">
+        <div class="viewport-badge"><span class="live-dot"></span><span id="viewLabel">Perspective</span><span class="units-badge" title="Dimensions use millimeters. Each grid square is 10 by 10 mm.">Grid square = 10 mm</span></div>
+        <div class="view-controls"><button data-view="iso" title="Perspective view">3D</button><button data-view="front">Front</button><button data-view="back">Back</button><button data-view="right">Right</button><button data-view="top">Top</button><button id="fitView" title="Fit model (F)">Fit</button><button id="wireframe">Wire</button></div>
+        <div id="emptyState" class="empty-state"><span class="empty-glyph">◇</span><h1>From an idea to a real object.</h1><p>Draw with dimensions. Build in 3D.<br>Shape every side by hand.</p><div><button id="emptyTemplates" class="primary">Browse templates</button><button id="emptyBox">Create a solid</button><button id="emptySketch">Start from a sketch</button></div></div>
+        <div id="busyOverlay" class="busy-overlay" hidden><span class="spinner"></span><span id="busyLabel">Starting geometry engine…</span></div>
+        <div class="axis-key"><span class="x">X</span><span class="y">Y</span><span class="z">Z</span></div>
+        <div id="navigationHint" class="navigation-hint">Drag to orbit · Right drag to pan · Scroll to zoom · Shift-click to select parts</div>
+      </div>
+      <div class="statusbar"><span id="status" role="status" aria-live="polite">Starting local geometry engine…</span><span id="meshCount">0 parts</span></div>
+    </section>
+    <aside class="properties-panel">
+      <div class="panel-eyebrow">YOUR MODEL <span id="partCount">0</span></div><div id="partList" class="part-list"><p class="hint">Your parts will appear here.</p></div>
+      <div id="selectionEmpty" class="selection-empty"><span>◇</span><h2>Select a part</h2><p class="hint">Inspect dimensions and place every piece precisely.</p></div>
+      <section id="properties" hidden>
+        <div class="section-rule"></div><h2>Part properties</h2><label>Name<input id="partName" maxlength="100"></label><div class="field-row"><label>Color<input id="partColor" type="color"></label><button id="duplicatePart">Duplicate</button></div>
+        <p id="selectionNote" class="hint"></p>
+        <button id="editLettering" class="wide" hidden>Edit lettering</button>
+        <h3>Position · mm</h3><div class="field-row triple"><label>X<input id="posX" type="number" step="0.1"></label><label>Y<input id="posY" type="number" step="0.1"></label><label>Z<input id="posZ" type="number" step="0.1"></label></div>
+        <h3>Rotation · degrees</h3><div class="field-row triple"><label>X<input id="rotX" type="number" step="1"></label><label>Y<input id="rotY" type="number" step="1"></label><label>Z<input id="rotZ" type="number" step="1"></label></div>
+        <h3>Local size · mm</h3><div class="field-row triple"><label>Width<input id="sizeX" type="number" min="0.1" step="0.1"></label><label>Depth<input id="sizeY" type="number" min="0.1" step="0.1"></label><label>Height<input id="sizeZ" type="number" min="0.1" step="0.1"></label></div>
+        <button id="applyTransform" class="wide">Apply dimensions & position</button><button id="placeOnBed" class="wide subtle">Place on build plane</button><p id="partStats" class="hint"></p><button id="deleteParts" class="wide danger">Delete selected</button>
+      </section>
+      <details class="workspace-guide"><summary>Quick guide</summary><p>Build a box or trace a closed outline in Sketch. Add another solid where you want a hole, select the base first and the cutter second, then Cut.</p><p>Use Sculpt to pull, push, grab and smooth vertices. Right-drag to see the back. Save the project to keep everything editable.</p><p>Undo: Ctrl+Z. Redo: Ctrl+Shift+Z. Fit: F. Delete selected: Delete.</p></details>
+      <div class="local-note">LOCAL BY DESIGN<small>Your drawings and models stay in this browser. Save a project file for a portable backup.</small></div>
+    </aside>
+  </main>
+  <dialog id="printDialog"><form method="dialog"><button class="dialog-close" aria-label="Close export dialog">×</button></form><p class="panel-eyebrow">PREPARE FOR YOUR SLICER</p><h2>Check your model</h2><p>STL uses millimeters. Export removable components one at a time. Choosing all parts fuses overlapping solids.</p><label>Export component<select id="printPart"></select></label><h3>Build volume · mm</h3><div class="field-row triple"><label>X<input id="bedX" type="number" value="256" min="1" max="2000"></label><label>Y<input id="bedY" type="number" value="256" min="1" max="2000"></label><label>Z<input id="bedZ" type="number" value="256" min="1" max="2000"></label></div><p class="hint">Enter your printer's actual usable volume; 256 mm is only a starting value.</p><button id="runPrintCheck" class="wide">Run geometry checks</button><div id="printResults" class="print-results" role="status"></div><button id="downloadSTL" class="primary wide" disabled>Download STL</button><p class="footnote">Open the STL in Bambu Studio, select your printer and material, inspect layers and supports, then slice. This app does not send a print job.</p></dialog>
+  <dialog id="aeroDialog"><form method="dialog"><button class="dialog-close" aria-label="Close Aero Mini builder">×</button></form><p class="panel-eyebrow">AERO MINI · PROTOTYPE</p><h2>A boat you can resize</h2><p>Start with the 14-inch Aero-2 proportions. Hull sections, decks and fittings regenerate from these dimensions.</p><div class="field-row triple"><label>Length · mm<input id="aeroLength" type="number" min="320" max="420" step="0.1"></label><label>Beam · mm<input id="aeroBeam" type="number" min="136" max="180" step="0.1"></label><label>Hull depth · mm<input id="aeroDepth" type="number" min="50" max="68" step="0.1"></label></div><div class="field-row"><label>Nominal wall · mm<input id="aeroWall" type="number" min="2" max="3.2" step="0.1"></label><label>Fit clearance · mm<input id="aeroClearance" type="number" min="0.2" max="0.7" step="0.05"></label></div><details><summary>Motor and steering reservations</summary><p class="hint">These are placeholder dimensions. Measure the chosen hardware before making the final mounts.</p><div class="field-row"><label>Motor diameter · mm<input id="aeroMotorDiameter" type="number" min="14" max="30" step="0.1"></label><label>Motor length · mm<input id="aeroMotorLength" type="number" min="20" max="45" step="0.1"></label></div><div class="field-row triple"><label>Shaft tube OD · mm<input id="aeroShaftTube" type="number" min="4" max="8" step="0.1"></label><label>Shaft angle · °<input id="aeroShaftAngle" type="number" min="5" max="12" step="0.5"></label><label>Rudder post · mm<input id="aeroRudderPost" type="number" min="2" max="4" step="0.1"></label></div></details><label class="check-label"><input id="aeroHardware" type="checkbox"> Show reference hardware</label><p class="hint">Blue hardware shapes reserve space and are excluded from STL export. The propeller disk shows clearance, not a printable propeller.</p><p id="aeroRebuildNote" class="hint"></p><button id="buildAeroMini" class="primary wide">Build Aero Mini</button><p id="aeroError" role="alert"></p><p class="footnote">Hull length excludes the rudder. Hull depth excludes seats. Larger settings may need more print sections. This prototype needs measured hardware, deck retention, sealing, balance and water testing before use.</p></dialog>
+  <dialog id="letteringDialog" aria-labelledby="letteringHeading">
+    <form method="dialog"><button class="dialog-close" aria-label="Close lettering">×</button></form>
+    <p class="panel-eyebrow">WORDS YOU CAN BUILD WITH</p><h2 id="letteringHeading">Lettering &amp; fonts</h2>
+    <p>Make solid letters for a name, label or badge. Move them onto a part, then Join to raise them or Cut to engrave.</p>
+    <div class="lettering-layout"><div>
+    <label>Your text<textarea id="letteringText" maxlength="120" rows="2" spellcheck="false">MAKE IT YOURS</textarea></label>
+    <label>Font<select id="letteringFont"></select></label>
+    <div class="lettering-preview"><svg id="letteringPreview" role="img" aria-label="Preview of the actual letter outlines" preserveAspectRatio="xMidYMid meet"></svg></div>
+    <p id="letteringMeasure" class="hint">Previewing the letter outlines…</p>
+    </div><div>
+    <div class="field-row"><label>Capital height · mm<input id="letteringHeight" type="number" value="12" min="1" max="150" step="0.1"></label><label>Thickness · mm<input id="letteringDepth" type="number" value="2" min="0.2" max="100" step="0.1"></label></div>
+    <div class="field-row"><label>Extra spacing · mm<input id="letteringSpacing" type="number" value="0" min="-2" max="20" step="0.1"></label><label>Line alignment<select id="letteringAlign"><option value="left">Left</option><option value="center" selected>Center</option><option value="right">Right</option></select></label></div>
+    <label>Lettering plane<select id="letteringPlane"><option value="XY">Top · XY</option><option value="XZ">Front · XZ</option><option value="YZ">Right · YZ</option></select></label>
+    <p id="letteringEditNote" class="hint">Added beside existing work. Letters need to overlap a base to print as one connected piece.</p>
+    </div></div>
+    <p id="letteringError" class="template-error" role="alert"></p>
+    <button id="applyLettering" class="primary wide">Add 3D lettering</button>
+    <details class="lettering-tips"><summary>Lettering tips &amp; font credits</summary>
+    <p class="footnote">Up to 120 characters and three lines. Capital height measures H; accents and descending letters may extend farther. Join, Cut, Subdivide or Sculpt converts lettering to an ordinary mesh. Undo restores it. Flat lettering does not automatically wrap onto curved surfaces.</p>
+    <p id="letteringOrigin" class="footnote"></p>
+    </details>
+  </dialog>
+  <dialog id="templateDialog" aria-labelledby="templateHeading">
+    <form method="dialog"><button class="dialog-close" aria-label="Close templates">×</button></form>
+    <p class="panel-eyebrow">START WITH SOMETHING</p><h2 id="templateHeading">Template library</h2>
+    <button id="savePersonalTemplate" type="button">Save selected parts as template</button>
+    <p class="hint">Your templates are stored in this browser. Save a project file as a backup.</p>
+    <div id="personalTemplates"></div>
+    <p>Choose an assembled starter, then make it your own. Previews show the actual 3D geometry.</p>
+    <div class="template-layout"><div class="template-browser">
+      <div class="template-filters"><label>Find a template<input id="templateSearch" type="search" placeholder="Trim tool, animal, box…"></label><label>Category<select id="templateCategory"><option value="all">All categories</option></select></label></div>
+      <div id="templateGallery" class="template-gallery" aria-label="Available templates"></div>
+    </div><aside class="template-details">
+      <h3 id="templateName"></h3><p id="templateDescription"></p><p id="templateParts" class="template-parts"></p>
+      <p id="templateUsage" class="template-usage" hidden></p>
+      <label><span id="templateSizeLabel">Overall height · mm</span><input id="templateSize" type="number" min="1" max="300" step="0.1"></label>
+      <label class="check-label"><input id="templateFuse" type="checkbox"> Fuse overlapping parts</label>
+      <p class="hint">Leave unchecked to edit each named piece separately. Fusing keeps disconnected pieces separate.</p>
+      <p id="templateNote" class="footnote"></p>
+      <button id="addTemplate" class="primary wide">Add to workspace</button>
+      <p id="templateError" class="template-error" role="alert"></p>
+      <p class="footnote">Added beside existing parts. Your current work stays in place. One Undo removes the whole addition.</p>
+    </aside></div>
+  </dialog>
+  <dialog id="confirmDialog"><h2 id="confirmTitle">Start a new project?</h2><p id="confirmText">Save a project file first if you want to keep the current model.</p><div class="field-row"><button id="cancelConfirm">Cancel</button><button id="acceptConfirm" class="primary">Continue</button></div></dialog>
+  <input type="file" id="projectFile" accept=".bc3d,.json" hidden><input type="file" id="referenceFile" accept="image/png,image/jpeg,image/webp" hidden>
+  <script type="module" src="studio/editor.js"></script>
+</body></html>

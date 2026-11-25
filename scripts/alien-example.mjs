@@ -1,0 +1,14 @@
+import { writeFile } from 'node:fs/promises';
+import { createGeometryEngine } from '../studio/geometry.js';
+import { validateProject } from '../studio/mesh.js';
+const engine=await createGeometryEngine();
+const result=engine.execute('template',{id:'cheeky-alien',size:120});
+const project={format:'blueprint-caddy-3d',version:1,title:'Cheeky alien - 120 mm',parts:result.parts,reference:null,sketch:{plane:'XY',points:[],closed:false,depth:10}};
+validateProject(JSON.parse(JSON.stringify(project)));
+const report=engine.execute('print',{parts:project.parts,bed:[256,256,260]});
+if(!report.stats.closed||report.stats.components!==1||!report.fits)throw new Error('Alien export failed checks.');
+await writeFile(new URL('../examples/cheeky-alien.bc3d',import.meta.url),JSON.stringify(project));
+await writeFile(new URL('../examples/cheeky-alien.stl',import.meta.url),new Uint8Array(report.stl));
+const {stl,...validation}=report;
+await writeFile(new URL('../examples/cheeky-alien-checks.json',import.meta.url),JSON.stringify(validation,null,2));
+console.log(JSON.stringify({parts:project.parts.length,size:report.stats.size,triangles:report.stats.triangles,shells:report.stats.components,volume:report.stats.volume}));

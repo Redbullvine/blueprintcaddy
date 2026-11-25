@@ -23,6 +23,23 @@ const PAGE_PRESETS = {
 
 const BOX_COLORS = ["#1d4f8f", "#d89d26", "#2e7d5b", "#8b4fb8", "#b84a3a", "#327d9d"];
 
+function nominalLumberType(widthIn, thicknessIn) {
+  const t = Number(thicknessIn) || 1.5;
+  const w = Number(widthIn) || 3.5;
+  if (t >= 3 && w >= 3 && Math.abs(t - w) < 0.5) return "4x4";
+  if (t <= 0.85) {
+    if (w <= 3.6) return "1x4";
+    if (w <= 5.6) return "1x6";
+    if (w <= 7.3) return "1x8";
+    return "1x board";
+  }
+  if (w <= 3.6) return "2x4";
+  if (w <= 5.6) return "2x6";
+  if (w <= 7.3) return "2x8";
+  if (w <= 9.3) return "2x10";
+  return "2x board";
+}
+
 const PALLET_SAMPLE_BOXES = [
   { name: "Carton A", length: 16, width: 12, height: 10, quantity: 36 },
   { name: "Carton B", length: 20, width: 14, height: 12, quantity: 24 },
@@ -961,6 +978,27 @@ function renderTemplateFields() {
     return;
   }
 
+  if (type === "raised-bed-panel") {
+    controls.templateFields.innerHTML = [
+      templateFieldInput("tplPanelLength", "Panel Length (in)", "48"),
+      templateFieldInput("tplPanelHeight", "Panel Height (in)", "6"),
+      templateFieldInput("tplBoardCount", "Boards Stacked", "3", "1"),
+      templateFieldInput("tplCornerPostWidth", "Corner Post Width (in)", "3.5")
+    ].join("");
+    return;
+  }
+
+  if (type === "lumber-bundle") {
+    controls.templateFields.innerHTML = [
+      templateFieldInput("tplBoardLength", "Board Length (in)", "48"),
+      templateFieldInput("tplBoardWidth", "Board Width (in)", "5.5"),
+      templateFieldInput("tplBoardThickness", "Board Thickness (in)", "1.5"),
+      templateFieldInput("tplPieceCount", "Pieces in Bundle", "12", "1"),
+      templateFieldInput("tplTwineCount", "Twine Tie Positions", "2", "1")
+    ].join("");
+    return;
+  }
+
   controls.templateFields.innerHTML = [
     templateFieldInput("tplWidth", "Width", "36"),
     templateFieldInput("tplHeight", "Height", "24"),
@@ -1020,12 +1058,229 @@ function createDoghouseTemplateGeometry(inputs) {
   return { entities, width, height: peakY, title: "Template Doghouse Front" };
 }
 
+function createRaisedBedPanelGeometry(inputs) {
+  const len = Math.max(0.01, inputs.panelLength);
+  const boardH = Math.max(0.01, inputs.panelHeight);
+  const count = Math.max(1, Math.floor(inputs.boardCount));
+  const postW = Math.max(0.5, inputs.cornerPostWidth);
+  const totalH = boardH * count;
+  const entities = [];
+
+  // Left corner post
+  entities.push({ type: "LINE", x1: 0, y1: 0, x2: postW, y2: 0 });
+  entities.push({ type: "LINE", x1: postW, y1: 0, x2: postW, y2: totalH });
+  entities.push({ type: "LINE", x1: postW, y1: totalH, x2: 0, y2: totalH });
+  entities.push({ type: "LINE", x1: 0, y1: totalH, x2: 0, y2: 0 });
+
+  // Right corner post
+  entities.push({ type: "LINE", x1: len - postW, y1: 0, x2: len, y2: 0 });
+  entities.push({ type: "LINE", x1: len, y1: 0, x2: len, y2: totalH });
+  entities.push({ type: "LINE", x1: len, y1: totalH, x2: len - postW, y2: totalH });
+  entities.push({ type: "LINE", x1: len - postW, y1: totalH, x2: len - postW, y2: 0 });
+
+  // Horizontal board rows
+  for (let i = 0; i <= count; i++) {
+    const y = i * boardH;
+    entities.push({ type: "LINE", x1: postW, y1: y, x2: len - postW, y2: y });
+  }
+  // Side edges of panel boards
+  entities.push({ type: "LINE", x1: postW, y1: 0, x2: postW, y2: totalH });
+  entities.push({ type: "LINE", x1: len - postW, y1: 0, x2: len - postW, y2: totalH });
+
+  return { entities, width: len, height: totalH, title: "Raised Garden Bed Panel" };
+}
+
+function createLumberBundleGeometry(inputs) {
+  const bLen = Math.max(0.01, inputs.boardLength);
+  const bW = Math.max(0.01, inputs.boardWidth);
+  const bT = Math.max(0.01, inputs.boardThickness);
+  const count = Math.max(1, Math.floor(inputs.pieceCount));
+  const twineCount = Math.max(1, Math.floor(inputs.twineCount));
+
+  // Lay boards flat — side view: boards stacked vertically, full length horizontal
+  const cols = Math.ceil(count / 4);
+  const rows = Math.min(count, 4);
+  const gapX = 1;
+  const gapY = 0.5;
+  const totalW = cols * (bLen + gapX) - gapX;
+  const totalH = rows * (bT + gapY) - gapY;
+  const entities = [];
+
+  for (let i = 0; i < count; i++) {
+    const col = Math.floor(i / rows);
+    const row = i % rows;
+    const x = col * (bLen + gapX);
+    const y = row * (bT + gapY);
+    entities.push({ type: "LINE", x1: x, y1: y, x2: x + bLen, y2: y });
+    entities.push({ type: "LINE", x1: x + bLen, y1: y, x2: x + bLen, y2: y + bT });
+    entities.push({ type: "LINE", x1: x + bLen, y1: y + bT, x2: x, y2: y + bT });
+    entities.push({ type: "LINE", x1: x, y1: y + bT, x2: x, y2: y });
+  }
+
+  // Twine lines across the full bundle (first column only for clarity)
+  for (let t = 0; t < twineCount; t++) {
+    const tx = bLen * (t + 1) / (twineCount + 1);
+    entities.push({ type: "LINE", x1: tx, y1: -1, x2: tx, y2: totalH + 1 });
+  }
+
+  return { entities, width: totalW, height: totalH + 2, title: `Lumber Bundle — ${count} pcs @ ${bLen}" L x ${bW}" W x ${bT}" T` };
+}
+
+function createRaisedBedKitGeometry(inputs) {
+  const outerLen = Math.max(12, inputs.bedLength);
+  const outerWid = Math.max(12, inputs.bedWidth);
+  const boardH = Math.max(0.5, inputs.boardHeight);
+  const boardCount = Math.max(1, Math.floor(inputs.boardCount));
+  const postW = Math.max(0.5, inputs.cornerPostWidth);
+  const entities = [];
+
+  // Outer border
+  entities.push({ type: "LINE", x1: 0, y1: 0, x2: outerLen, y2: 0 });
+  entities.push({ type: "LINE", x1: outerLen, y1: 0, x2: outerLen, y2: outerWid });
+  entities.push({ type: "LINE", x1: outerLen, y1: outerWid, x2: 0, y2: outerWid });
+  entities.push({ type: "LINE", x1: 0, y1: outerWid, x2: 0, y2: 0 });
+
+  // Inner border (growing area) — board thickness inset from each wall
+  const iX1 = boardH;
+  const iX2 = outerLen - boardH;
+  const iY1 = boardH;
+  const iY2 = outerWid - boardH;
+  if (iX2 > iX1 + 1 && iY2 > iY1 + 1) {
+    entities.push({ type: "LINE", x1: iX1, y1: iY1, x2: iX2, y2: iY1 });
+    entities.push({ type: "LINE", x1: iX2, y1: iY1, x2: iX2, y2: iY2 });
+    entities.push({ type: "LINE", x1: iX2, y1: iY2, x2: iX1, y2: iY2 });
+    entities.push({ type: "LINE", x1: iX1, y1: iY2, x2: iX1, y2: iY1 });
+  }
+
+  // Corner posts (visible from plan view as small squares)
+  const corners = [
+    [0, 0], [outerLen - postW, 0],
+    [outerLen - postW, outerWid - postW], [0, outerWid - postW]
+  ];
+  corners.forEach(([x, y]) => {
+    entities.push({ type: "LINE", x1: x, y1: y, x2: x + postW, y2: y });
+    entities.push({ type: "LINE", x1: x + postW, y1: y, x2: x + postW, y2: y + postW });
+    entities.push({ type: "LINE", x1: x + postW, y1: y + postW, x2: x, y2: y + postW });
+    entities.push({ type: "LINE", x1: x, y1: y + postW, x2: x, y2: y });
+  });
+
+  const totalH = boardH * boardCount;
+  return {
+    entities,
+    width: outerLen,
+    height: outerWid,
+    title: `Raised Bed Kit — ${outerLen}" L x ${outerWid}" W x ${totalH}" H`
+  };
+}
+
+function createBenchGeometry(inputs) {
+  const len = Math.max(12, inputs.length);
+  const h = Math.max(8, inputs.height);
+  const bW = Math.max(1, inputs.boardWidth);
+  const bT = Math.max(0.5, inputs.boardThickness);
+  const entities = [];
+
+  // Seat board — full width rectangle across the top
+  entities.push({ type: "LINE", x1: 0, y1: h - bT, x2: len, y2: h - bT });
+  entities.push({ type: "LINE", x1: 0, y1: h, x2: len, y2: h });
+  entities.push({ type: "LINE", x1: 0, y1: h - bT, x2: 0, y2: h });
+  entities.push({ type: "LINE", x1: len, y1: h - bT, x2: len, y2: h });
+
+  // Left leg assembly
+  entities.push({ type: "LINE", x1: 0, y1: 0, x2: bW, y2: 0 });
+  entities.push({ type: "LINE", x1: 0, y1: 0, x2: 0, y2: h - bT });
+  entities.push({ type: "LINE", x1: bW, y1: 0, x2: bW, y2: h - bT });
+
+  // Right leg assembly
+  entities.push({ type: "LINE", x1: len - bW, y1: 0, x2: len, y2: 0 });
+  entities.push({ type: "LINE", x1: len, y1: 0, x2: len, y2: h - bT });
+  entities.push({ type: "LINE", x1: len - bW, y1: 0, x2: len - bW, y2: h - bT });
+
+  // Lower stretcher
+  const sY = Math.max(bT, h * 0.35);
+  if (len > bW * 4) {
+    entities.push({ type: "LINE", x1: bW, y1: sY, x2: len - bW, y2: sY });
+    entities.push({ type: "LINE", x1: bW, y1: sY + bT, x2: len - bW, y2: sY + bT });
+    entities.push({ type: "LINE", x1: bW, y1: sY, x2: bW, y2: sY + bT });
+    entities.push({ type: "LINE", x1: len - bW, y1: sY, x2: len - bW, y2: sY + bT });
+  }
+
+  return {
+    entities,
+    width: len,
+    height: h,
+    title: `Outdoor Bench — ${len}" L x ${h}" H`
+  };
+}
+
+function createSawhorseGeometry(inputs) {
+  const h = Math.max(12, inputs.height);
+  const topW = Math.max(6, inputs.topWidth);
+  const spread = Math.max(topW + 4, inputs.footSpread);
+  const bT = Math.max(0.5, inputs.boardThickness);
+  const bW = Math.max(1, inputs.boardWidth);
+
+  const leftTopX = (spread - topW) / 2;
+  const rightTopX = (spread + topW) / 2;
+  const entities = [];
+
+  // Top rail
+  entities.push({ type: "LINE", x1: leftTopX, y1: h, x2: rightTopX, y2: h });
+  entities.push({ type: "LINE", x1: leftTopX, y1: h - bT, x2: rightTopX, y2: h - bT });
+  entities.push({ type: "LINE", x1: leftTopX, y1: h - bT, x2: leftTopX, y2: h });
+  entities.push({ type: "LINE", x1: rightTopX, y1: h - bT, x2: rightTopX, y2: h });
+
+  // Left leg — two parallel diagonals suggesting board thickness
+  entities.push({ type: "LINE", x1: leftTopX, y1: h - bT, x2: 0, y2: 0 });
+  entities.push({ type: "LINE", x1: leftTopX + bW * 0.65, y1: h - bT, x2: bW * 0.65, y2: 0 });
+
+  // Right leg
+  entities.push({ type: "LINE", x1: rightTopX, y1: h - bT, x2: spread, y2: 0 });
+  entities.push({ type: "LINE", x1: rightTopX - bW * 0.65, y1: h - bT, x2: spread - bW * 0.65, y2: 0 });
+
+  // Lower brace — horizontal board connecting both legs at ~42% height
+  const braceY = (h - bT) * 0.42;
+  const tParam = braceY / (h - bT);
+  const braceLeftX = leftTopX * tParam;
+  const braceRightX = rightTopX + (spread - rightTopX) * (1 - tParam);
+  entities.push({ type: "LINE", x1: braceLeftX + bW * 0.35, y1: braceY + bT, x2: braceRightX - bW * 0.35, y2: braceY + bT });
+  entities.push({ type: "LINE", x1: braceLeftX + bW * 0.35, y1: braceY, x2: braceRightX - bW * 0.35, y2: braceY });
+  entities.push({ type: "LINE", x1: braceLeftX + bW * 0.35, y1: braceY, x2: braceLeftX + bW * 0.35, y2: braceY + bT });
+  entities.push({ type: "LINE", x1: braceRightX - bW * 0.35, y1: braceY, x2: braceRightX - bW * 0.35, y2: braceY + bT });
+
+  // Ground-line feet marks
+  entities.push({ type: "LINE", x1: -bW, y1: 0, x2: bW, y2: 0 });
+  entities.push({ type: "LINE", x1: spread - bW, y1: 0, x2: spread + bW, y2: 0 });
+
+  return {
+    entities,
+    width: spread + bW * 2,
+    height: h,
+    title: `Sawhorse — ${h}" H x ${spread}" spread x ${topW}" top`
+  };
+}
+
 function applyTemplate() {
   try {
     const type = controls.templateType.value;
     let result;
 
-    if (type === "doghouse") {
+    if (type === "raised-bed-panel") {
+      result = createRaisedBedPanelGeometry({
+        panelLength: parseFloat(document.getElementById("tplPanelLength")?.value),
+        panelHeight: parseFloat(document.getElementById("tplPanelHeight")?.value),
+        boardCount: parseFloat(document.getElementById("tplBoardCount")?.value),
+        cornerPostWidth: parseFloat(document.getElementById("tplCornerPostWidth")?.value)
+      });
+    } else if (type === "lumber-bundle") {
+      result = createLumberBundleGeometry({
+        boardLength: parseFloat(document.getElementById("tplBoardLength")?.value),
+        boardWidth: parseFloat(document.getElementById("tplBoardWidth")?.value),
+        boardThickness: parseFloat(document.getElementById("tplBoardThickness")?.value),
+        pieceCount: parseFloat(document.getElementById("tplPieceCount")?.value),
+        twineCount: parseFloat(document.getElementById("tplTwineCount")?.value)
+      });
+    } else if (type === "doghouse") {
       result = createDoghouseTemplateGeometry({
         width: parseFloat(document.getElementById("tplWidth")?.value),
         wallHeight: parseFloat(document.getElementById("tplWallHeight")?.value),
@@ -1943,6 +2198,355 @@ async function loadSample() {
   }
 }
 
+// ─── Product Design System ────────────────────────────────────────────────────
+
+const PRODUCT_CATALOG = [
+  {
+    id: "lumber-bundle",
+    name: "Lumber Bundle",
+    description: "Treated deck lumber bundled as raw stock. 12 pieces per bundle, mixed 3–4 ft lengths.",
+    inputs: [
+      { id: "boardLength",    label: "Board Length (in)",   default: 48,  step: 1,    min: 6 },
+      { id: "boardWidth",     label: "Board Width (in)",    default: 5.5, step: 0.25, min: 1 },
+      { id: "boardThickness", label: "Thickness (in)",      default: 1.5, step: 0.25, min: 0.5 },
+      { id: "pieceCount",     label: "Pieces in Bundle",    default: 12,  step: 1,    min: 1 },
+      { id: "twineCount",     label: "Twine Ties",          default: 2,   step: 1,    min: 1 },
+    ],
+    geometry: (inputs) => createLumberBundleGeometry(inputs),
+    getParts: (inputs) => [
+      {
+        part: "Lumber Board",
+        qty: Math.max(1, Math.floor(inputs.pieceCount)),
+        lengthIn: inputs.boardLength,
+        widthIn: inputs.boardWidth,
+        thicknessIn: inputs.boardThickness
+      }
+    ]
+  },
+  {
+    id: "raised-bed-panel",
+    name: "Raised Garden Bed Panel",
+    description: "Single panel side section. Build four and join at corner posts to assemble the bed.",
+    inputs: [
+      { id: "panelLength",    label: "Panel Length (in)",  default: 48,  step: 1,    min: 6 },
+      { id: "panelHeight",    label: "Board Height (in)",  default: 5.5, step: 0.25, min: 1 },
+      { id: "boardCount",     label: "Boards Stacked",     default: 3,   step: 1,    min: 1 },
+      { id: "cornerPostWidth",label: "Corner Post (in)",   default: 3.5, step: 0.25, min: 1 },
+    ],
+    geometry: (inputs) => createRaisedBedPanelGeometry(inputs),
+    getParts: (inputs) => {
+      const boardCount = Math.max(1, Math.floor(inputs.boardCount));
+      const boardLength = Math.max(1, inputs.panelLength - 2 * inputs.cornerPostWidth);
+      const postLength = boardCount * inputs.panelHeight;
+      return [
+        { part: "Panel Board",  qty: boardCount, lengthIn: boardLength,  widthIn: inputs.panelHeight,     thicknessIn: 1.5 },
+        { part: "Corner Post",  qty: 2,          lengthIn: postLength,   widthIn: inputs.cornerPostWidth, thicknessIn: inputs.cornerPostWidth }
+      ];
+    }
+  },
+  {
+    id: "raised-bed-kit",
+    name: "Raised Garden Bed Kit",
+    description: "Complete bed — two long panels, two short panels, four corner posts. Plan view.",
+    inputs: [
+      { id: "bedLength",       label: "Bed Length (in)",   default: 96,  step: 1,    min: 12 },
+      { id: "bedWidth",        label: "Bed Width (in)",    default: 48,  step: 1,    min: 12 },
+      { id: "boardHeight",     label: "Board Height (in)", default: 5.5, step: 0.25, min: 1 },
+      { id: "boardCount",      label: "Boards Stacked",    default: 3,   step: 1,    min: 1 },
+      { id: "cornerPostWidth", label: "Corner Post (in)",  default: 3.5, step: 0.25, min: 1 },
+    ],
+    geometry: (inputs) => createRaisedBedKitGeometry(inputs),
+    getParts: (inputs) => {
+      const boardCount = Math.max(1, Math.floor(inputs.boardCount));
+      const longBoardL  = Math.max(1, inputs.bedLength - 2 * inputs.cornerPostWidth);
+      const shortBoardL = Math.max(1, inputs.bedWidth  - 2 * inputs.cornerPostWidth);
+      const postH = inputs.boardHeight * boardCount;
+      return [
+        { part: "Long Side Board",  qty: boardCount * 2, lengthIn: longBoardL,  widthIn: inputs.boardHeight,     thicknessIn: 1.5 },
+        { part: "Short Side Board", qty: boardCount * 2, lengthIn: shortBoardL, widthIn: inputs.boardHeight,     thicknessIn: 1.5 },
+        { part: "Corner Post",      qty: 4,              lengthIn: postH,       widthIn: inputs.cornerPostWidth, thicknessIn: inputs.cornerPostWidth }
+      ];
+    }
+  },
+  {
+    id: "outdoor-bench",
+    name: "Outdoor Bench",
+    description: "Seat boards, vertical leg assemblies, lower stretcher. Front elevation view.",
+    inputs: [
+      { id: "length",         label: "Length (in)",       default: 72,  step: 1,    min: 12 },
+      { id: "height",         label: "Seat Height (in)",  default: 18,  step: 1,    min: 8 },
+      { id: "boardWidth",     label: "Board Width (in)",  default: 5.5, step: 0.25, min: 1 },
+      { id: "boardThickness", label: "Thickness (in)",    default: 1.5, step: 0.25, min: 0.5 },
+    ],
+    geometry: (inputs) => createBenchGeometry(inputs),
+    getParts: (inputs) => {
+      const legH = Math.max(1, inputs.height - inputs.boardThickness);
+      const stretcherL = Math.max(1, inputs.length - 2 * inputs.boardWidth);
+      return [
+        { part: "Seat Board", qty: 2, lengthIn: inputs.length,  widthIn: inputs.boardWidth, thicknessIn: inputs.boardThickness },
+        { part: "Leg",        qty: 4, lengthIn: legH,           widthIn: inputs.boardWidth, thicknessIn: inputs.boardThickness },
+        { part: "Stretcher",  qty: 2, lengthIn: stretcherL,     widthIn: inputs.boardWidth, thicknessIn: inputs.boardThickness }
+      ];
+    }
+  },
+  {
+    id: "sawhorse",
+    name: "Sawhorse",
+    description: "Classic angled-leg sawhorse — top rail, splayed legs, lower brace. Side elevation.",
+    inputs: [
+      { id: "height",         label: "Height (in)",         default: 36, step: 1,    min: 12 },
+      { id: "topWidth",       label: "Top Rail (in)",       default: 36, step: 1,    min: 6 },
+      { id: "footSpread",     label: "Foot Spread (in)",    default: 48, step: 1,    min: 12 },
+      { id: "boardWidth",     label: "Board Width (in)",    default: 3.5, step: 0.25, min: 1 },
+      { id: "boardThickness", label: "Thickness (in)",      default: 1.5, step: 0.25, min: 0.5 },
+    ],
+    geometry: (inputs) => createSawhorseGeometry(inputs),
+    getParts: (inputs) => {
+      const halfSpan = Math.max(0, (inputs.footSpread - inputs.topWidth)) / 2;
+      const legLength = Math.ceil(Math.sqrt(inputs.height * inputs.height + halfSpan * halfSpan));
+      const braceL = Math.max(1, Math.ceil(inputs.footSpread * 0.55));
+      return [
+        { part: "Top Rail",    qty: 1, lengthIn: inputs.topWidth, widthIn: inputs.boardWidth, thicknessIn: inputs.boardThickness },
+        { part: "Leg",         qty: 4, lengthIn: legLength,       widthIn: inputs.boardWidth, thicknessIn: inputs.boardThickness },
+        { part: "Lower Brace", qty: 1, lengthIn: braceL,          widthIn: inputs.boardWidth, thicknessIn: inputs.boardThickness }
+      ];
+    }
+  }
+];
+
+function getProductInputValues(productId) {
+  const product = PRODUCT_CATALOG.find((p) => p.id === productId);
+  if (!product) return {};
+  const values = {};
+  product.inputs.forEach((input) => {
+    const el = document.getElementById(`pd-${productId}-${input.id}`);
+    const val = parseFloat(el?.value);
+    values[input.id] = Number.isFinite(val) ? val : input.default;
+  });
+  return values;
+}
+
+function updateProductPreview(productId) {
+  const product = PRODUCT_CATALOG.find((p) => p.id === productId);
+  const previewEl = document.getElementById(`pd-preview-${productId}`);
+  if (!product || !previewEl) return;
+  try {
+    const values = getProductInputValues(productId);
+    const result = product.geometry(values);
+    const bounds = computeBoundsFromEntities(result.entities);
+    if (bounds) {
+      const svg = renderSourceSvg(result.entities, bounds)
+        .replace(/width="\d+" height="\d+"/, 'width="100%" height="100%"');
+      previewEl.innerHTML = svg;
+    }
+  } catch (_) {
+    // silent — user may be mid-typing invalid values
+  }
+}
+
+function productCutListRows(product, inputs, qty) {
+  const totalQty = Math.max(1, Math.floor(qty));
+  return product.getParts(inputs).map((part) => {
+    const totalPcs = part.qty * totalQty;
+    return {
+      part: part.part,
+      qty: part.qty,
+      totalPcs,
+      lengthIn: part.lengthIn,
+      widthIn: part.widthIn,
+      thicknessIn: part.thicknessIn,
+      lumberType: nominalLumberType(part.widthIn, part.thicknessIn),
+      bundlesNeeded: Math.ceil(totalPcs / 12)
+    };
+  });
+}
+
+function productBundleSummary(rows) {
+  const byType = {};
+  rows.forEach((row) => {
+    if (!byType[row.lumberType]) byType[row.lumberType] = { totalPcs: 0 };
+    byType[row.lumberType].totalPcs += row.totalPcs;
+  });
+  Object.values(byType).forEach((entry) => {
+    entry.bundlesNeeded = Math.ceil(entry.totalPcs / 12);
+  });
+  return byType;
+}
+
+function buildProductCutListHtml(product, inputs, qty) {
+  const totalQty = Math.max(1, Math.floor(qty));
+  const rows = productCutListRows(product, inputs, qty);
+  const summary = productBundleSummary(rows);
+
+  const tableRows = rows.map((r) => `
+    <tr>
+      <td>${escapeXml(r.part)}</td>
+      <td>${r.totalPcs}</td>
+      <td>${formatNumber(r.lengthIn, 1)}"</td>
+      <td>${formatNumber(r.widthIn, 2)}&times;${formatNumber(r.thicknessIn, 2)}"</td>
+      <td>${escapeXml(r.lumberType)}</td>
+      <td>${r.bundlesNeeded}</td>
+    </tr>`).join("");
+
+  const summaryRows = Object.entries(summary).map(([type, data]) => `
+    <tr>
+      <td>${escapeXml(type)}</td>
+      <td>${data.totalPcs}</td>
+      <td>${data.bundlesNeeded}</td>
+    </tr>`).join("");
+
+  return `
+    <div class="product-cut-list">
+      <div class="cut-list-header">
+        <h4>Cut List &mdash; ${escapeXml(product.name)}</h4>
+        <span class="cut-list-qty">&times;${totalQty} unit${totalQty === 1 ? "" : "s"}</span>
+      </div>
+      <table class="cut-list-table">
+        <thead><tr><th>Part</th><th>Qty</th><th>Length</th><th>W&times;T</th><th>Lumber</th><th>Bundles</th></tr></thead>
+        <tbody>${tableRows}</tbody>
+      </table>
+      <div class="bundle-pull-list">
+        <h4>Bundle Pull List</h4>
+        <table class="cut-list-table">
+          <thead><tr><th>Lumber Type</th><th>Total Pieces</th><th>Bundles (12&#8209;pc)</th></tr></thead>
+          <tbody>${summaryRows}</tbody>
+        </table>
+      </div>
+      <div class="cut-list-actions">
+        <button class="btn btn-secondary btn-small" type="button"
+                data-action="download-cut-csv" data-product="${escapeXml(product.id)}">Download CSV</button>
+      </div>
+    </div>`;
+}
+
+function buildProductCutListCsv(product, inputs, qty) {
+  const totalQty = Math.max(1, Math.floor(qty));
+  const rows = productCutListRows(product, inputs, qty);
+  const summary = productBundleSummary(rows);
+
+  const lines = [
+    `CUT LIST -- ${product.name} (x${totalQty})`,
+    `Generated: ${todayStamp()}`,
+    "",
+    "Part,Qty (each),Total Qty,Length (in),Width x Thickness,Lumber Type,Bundles (12-pc)",
+    ...rows.map((r) =>
+      `"${r.part}",${r.qty},${r.totalPcs},${formatNumber(r.lengthIn, 1)},"${formatNumber(r.widthIn, 2)} x ${formatNumber(r.thicknessIn, 2)}","${r.lumberType}",${r.bundlesNeeded}`
+    ),
+    "",
+    "BUNDLE PULL LIST",
+    "Lumber Type,Total Pieces,Bundles (12-pc)",
+    ...Object.entries(summary).map(([type, data]) =>
+      `"${type}",${data.totalPcs},${data.bundlesNeeded}`
+    )
+  ];
+  return lines.join("\n");
+}
+
+function buildProductCard(product) {
+  const inputsHtml = product.inputs.map((input) => `
+    <label class="product-input-label">${escapeXml(input.label)}
+      <input type="number"
+             id="pd-${escapeXml(product.id)}-${escapeXml(input.id)}"
+             value="${input.default}"
+             step="${input.step}"
+             min="${input.min || 0}"
+             class="product-input"
+             data-product="${escapeXml(product.id)}" />
+    </label>`).join("");
+
+  return `
+    <article class="product-card card" id="product-card-${escapeXml(product.id)}">
+      <div class="product-card-head">
+        <p class="kicker">Product Design</p>
+        <h3>${escapeXml(product.name)}</h3>
+        <p class="product-desc">${escapeXml(product.description)}</p>
+      </div>
+      <div class="product-svg-preview" id="pd-preview-${escapeXml(product.id)}">
+        <span class="product-svg-loading">Loading&hellip;</span>
+      </div>
+      <div class="product-inputs">${inputsHtml}</div>
+      <div class="product-qty-row">
+        <label class="product-qty-label">Units to Build
+          <input type="number" id="pd-qty-${escapeXml(product.id)}" value="1" min="1" step="1"
+                 class="product-qty-input" />
+        </label>
+      </div>
+      <div class="product-card-actions">
+        <button class="btn btn-primary" type="button"
+                data-action="blueprint" data-product="${escapeXml(product.id)}">Generate Blueprint</button>
+        <button class="btn btn-secondary" type="button"
+                data-action="cutlist" data-product="${escapeXml(product.id)}">Generate Cut List</button>
+      </div>
+      <div class="product-cut-list-panel" id="pd-cutlist-${escapeXml(product.id)}" hidden></div>
+    </article>`;
+}
+
+function handleProductBlueprint(productId) {
+  const product = PRODUCT_CATALOG.find((p) => p.id === productId);
+  if (!product) return;
+  try {
+    const values = getProductInputValues(productId);
+    const result = product.geometry(values);
+    ingestGeometry(result.entities, `${productId}-template`, []);
+    controls.drawingTitle.value = result.title;
+    controls.actualWidth.value = formatNumber(result.width, 2);
+    controls.actualHeight.value = formatNumber(result.height, 2);
+    if (!controls.projectName.value) controls.projectName.value = "Product Design";
+    createBlueprintSvg();
+    setBlueprintMenu(true);
+  } catch (error) {
+    console.error(error);
+    setMessage(`Blueprint failed: ${error.message}`, true);
+    setBlueprintMenu(true);
+  }
+}
+
+function handleProductCutList(productId) {
+  const product = PRODUCT_CATALOG.find((p) => p.id === productId);
+  if (!product) return;
+  const values = getProductInputValues(productId);
+  const qtyEl = document.getElementById(`pd-qty-${productId}`);
+  const qty = Math.max(1, parseInt(qtyEl?.value, 10) || 1);
+  const panel = document.getElementById(`pd-cutlist-${productId}`);
+  if (!panel) return;
+  panel.innerHTML = buildProductCutListHtml(product, values, qty);
+  panel.hidden = false;
+}
+
+function handleProductCutListCsvDownload(productId) {
+  const product = PRODUCT_CATALOG.find((p) => p.id === productId);
+  if (!product) return;
+  const values = getProductInputValues(productId);
+  const qtyEl = document.getElementById(`pd-qty-${productId}`);
+  const qty = Math.max(1, parseInt(qtyEl?.value, 10) || 1);
+  const csv = buildProductCutListCsv(product, values, qty);
+  downloadTextFile(`${productId}-cut-list.csv`, csv, "text/csv;charset=utf-8");
+}
+
+function initProductDesigns() {
+  const grid = document.getElementById("productDesignsGrid");
+  if (!grid) return;
+
+  grid.innerHTML = PRODUCT_CATALOG.map(buildProductCard).join("");
+  PRODUCT_CATALOG.forEach((product) => updateProductPreview(product.id));
+
+  grid.addEventListener("input", (event) => {
+    const input = event.target.closest("[data-product]");
+    if (input) updateProductPreview(input.dataset.product);
+  });
+
+  grid.addEventListener("click", (event) => {
+    const btn = event.target.closest("[data-action]");
+    if (!btn) return;
+    const { action, product: productId } = btn.dataset;
+    if (action === "blueprint") handleProductBlueprint(productId);
+    else if (action === "cutlist") handleProductCutList(productId);
+    else if (action === "download-cut-csv") handleProductCutListCsvDownload(productId);
+  });
+}
+
+// ─── End Product Design System ────────────────────────────────────────────────
+
 function syncPresetAndOrientation() {
   const [_, presetOrientation] = controls.pagePreset.value.split("-");
   if (presetOrientation) {
@@ -2031,5 +2635,6 @@ function attachEvents() {
 renderTemplateFields();
 wireDragDrop();
 initPalletPlanner();
+initProductDesigns();
 attachEvents();
 resetAll();
