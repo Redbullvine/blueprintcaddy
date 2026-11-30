@@ -3,7 +3,9 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <meta http-equiv="refresh" content="0; url=studio.html" />
+  <script>
+    if (!new URLSearchParams(location.search).has('pallet')) location.replace('studio.html');
+  </script>
   <title>Blueprint Caddy 3D Studio</title>
   <link rel="stylesheet" href="styles.css" />
 </head>
