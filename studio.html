@@ -60,7 +60,8 @@
       <section id="sculptPanel" class="mode-panel" hidden>
         <h2>Shape the surface</h2><p class="hint">Select a part and drag on its surface. Orbit to work on every side.</p>
         <button id="addSculptSphere" class="wide">Add sculpt sphere</button>
-        <div class="brush-grid" role="group" aria-label="Sculpt brush"><button data-brush="pull" class="active">Pull</button><button data-brush="push">Push</button><button data-brush="grab">Grab</button><button data-brush="smooth">Smooth</button><button data-brush="flatten">Flatten</button><button data-brush="fill">Place filler</button><button data-brush="erase">Erase material</button></div>
+        <div class="brush-grid" role="group" aria-label="Sculpt brush"><button data-brush="pull" class="active">Pull</button><button data-brush="push">Push</button><button data-brush="engrave">Engrave</button><button data-brush="emboss">Emboss</button><button data-brush="grab">Grab</button><button data-brush="smooth">Smooth</button><button data-brush="flatten">Flatten</button><button data-brush="fill">Place filler</button><button data-brush="erase">Erase material</button></div>
+        <p class="hint">Engrave cuts a smooth recessed freehand stroke; Emboss raises one. Radius is the stroke width and Strength controls depth. Both change the editable printable mesh, and Undo restores the whole stroke.</p>
         <p class="hint">Erase material: click a surface to cut a round area. Radius sets the cut size; each click can be undone.</p>
         <div class="brush-grid"><button data-brush="sand">Sand</button><button data-brush="grind">Grind</button></div><p class="hint">Sand removes a little material and smooths. Grind removes more. These brushes work on one part at a time; Undo restores a stroke.</p>
         <div class="brush-grid"><button data-brush="chunk">Chunk</button><button data-brush="clone">Clone</button><button data-brush="local-blend">Blend circle</button></div>

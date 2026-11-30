@@ -44,6 +44,16 @@ test('local brushes change real vertices, maintain closure and leave the opposit
   sculpt(mesh,{point,seeds,radius:12,strength:.5,mode:'smooth'},neighbors);
   sculpt(mesh,{point,seeds,radius:12,strength:.5,mode:'grab',delta:[3,1,0]},neighbors);assert.ok(meshStats(mesh).closed);
 });
+test('engrave and emboss change the printable surface in opposite directions',()=>{
+  const base=primitive('sphere',40,40,40);let vertex=0;for(let i=0;i<base.positions.length;i+=3)if(base.positions[i+2]>base.positions[vertex*3+2])vertex=i/3;
+  const point=base.positions.slice(vertex*3,vertex*3+3),seeds=[vertex],neighbors=adjacency(base);
+  const engraved=structuredClone(base),embossed=structuredClone(base);
+  sculpt(engraved,{point,seeds,radius:12,strength:.5,mode:'engrave'},neighbors);
+  sculpt(embossed,{point,seeds,radius:12,strength:.5,mode:'emboss'},neighbors);
+  assert.ok(engraved.positions[vertex*3+2]<base.positions[vertex*3+2]);
+  assert.ok(embossed.positions[vertex*3+2]>base.positions[vertex*3+2]);
+  assert.ok(meshStats(engraved).closed);assert.ok(meshStats(embossed).closed);
+});
 test('subdivision increases editable resolution and keeps exact box bounds',()=>{
   const p=make(primitive('box',20,20,20));const mesh=engine.execute('refine',{part:p,spacing:5});assert.ok(mesh.indices.length>p.mesh.indices.length);assert.ok(meshStats(mesh).closed);assert.deepEqual(bounds(mesh).size,[20,20,20]);
   assert.throws(()=>engine.execute('refine',{part:make(primitive('box',1000,1000,1000)),spacing:.5}),/memory limit/);
