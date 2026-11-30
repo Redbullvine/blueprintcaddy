@@ -95,7 +95,7 @@ export function vertexNormals(mesh) {
 // Brush follows connected surface edges, preventing a stroke from jumping to a separate shell.
 export function sculpt(mesh, { point, seeds, radius, strength, mode, delta = [0, 0, 0] }, neighbors = adjacency(mesh)) {
   requireNumber(radius, 0.1, 1000, 'Brush radius'); requireNumber(strength, 0.01, 1, 'Brush strength');
-  if (!['push', 'pull', 'smooth', 'grab', 'flatten', 'sand', 'grind'].includes(mode)) throw new Error('Unknown brush.');
+  if (!['push', 'pull', 'engrave', 'emboss', 'smooth', 'grab', 'flatten', 'sand', 'grind'].includes(mode)) throw new Error('Unknown brush.');
   const p = mesh.positions, before = [...p], normals = vertexNormals(mesh);
   const normal = seeds.reduce((n,i)=>n.map((v,d)=>v+normals[i*3+d]),[0,0,0]);
   const normalLength = Math.hypot(...normal) || 1; for(let d=0;d<3;d++)normal[d]/=normalLength;
@@ -118,7 +118,9 @@ export function sculpt(mesh, { point, seeds, radius, strength, mode, delta = [0,
       else if (mode === 'sand' || mode === 'grind') { const smoothing=(neighbors[i].reduce((s,j)=>s+before[j*3+d],0)/neighbors[i].length-before[i*3+d])*strength*.5; displacement=smoothing-normals[i*3+d]*radius*strength*(mode==='sand'?.004:.025); }
       else if (mode === 'grab') displacement = delta[d] * strength;
       else if (mode === 'flatten') displacement = -normal[d] * normal.reduce((s,n,j)=>s+n*(before[i*3+j]-point[j]),0) * strength;
-      else displacement = normals[i * 3 + d] * radius * strength * 0.055 * (mode === 'push' ? -1 : 1);
+      // Engrave and Emboss are named, printable-mesh tools rather than texture effects.
+      // Their connected-surface falloff keeps each stroke local to the selected shell.
+      else displacement = normals[i * 3 + d] * radius * strength * 0.055 * ((mode === 'push' || mode === 'engrave') ? -1 : 1);
       p[i * 3 + d] = before[i * 3 + d] + displacement * f;
     }
     changed++;
