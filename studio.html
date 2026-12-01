@@ -24,13 +24,8 @@
         <button id="openAeroMini" class="wide lettering-launch"><span class="lettering-icon">⌁</span><span>Aero Mini boat<small>Editable dimensions · separate print parts</small></span></button>
         <button id="openClassRing" class="wide lettering-launch"><span class="lettering-icon">◇</span><span>Class ring designer<small>2019 · black, white &amp; blue · AMS</small></span></button>
         <div class="section-rule"></div>
-        <h2>Create a solid</h2><p id="shapeCount" class="hint">Start with exact outer dimensions. Shape it from any angle.</p>
-        <label>Shape<select id="solidKind" aria-describedby="shapeDescription"></select></label>
-        <p id="shapeDescription" class="hint"></p>
-        <button id="starterSize" class="wide subtle">Use starter size</button>
-        <div class="field-row triple"><label>Width X<input id="solidWidth" type="number" value="40" min="0.1" max="1000" step="0.1"></label><label>Depth Y<input id="solidDepth" type="number" value="40" min="0.1" max="1000" step="0.1"></label><label>Height Z<input id="solidHeight" type="number" value="40" min="0.1" max="1000" step="0.1"></label></div>
-        <div id="shapeParameters"></div>
-        <button id="addSolid" class="primary wide">Add solid</button>
+        <h2>Create a solid</h2><p id="shapeCount" class="hint">Choose a shape to add it, then edit its dimensions on the right.</p>
+        <label>Shape<select id="solidKind"><option value="" selected>Choose a shape…</option></select></label>
         <div class="section-rule"></div><h2>Combine parts</h2><p class="hint">Select the base first. Tick other parts or Shift-click to add tools. Cutting keeps the first selection.</p>
         <div class="button-stack"><button id="joinParts">Join selected</button><button id="cutParts">Cut second from first</button><button id="intersectParts">Keep intersection</button></div>
         <div class="section-rule"></div><h2>Start a figure</h2><p class="hint">A solid, freestanding body blockout with a front, back and sides. Refine it with the sculpt brushes.</p><button id="figureStarter" class="wide">Add figure blockout</button>
@@ -99,7 +94,7 @@
         <h3>Position · mm</h3><div class="field-row triple"><label>X<input id="posX" type="number" step="0.1"></label><label>Y<input id="posY" type="number" step="0.1"></label><label>Z<input id="posZ" type="number" step="0.1"></label></div>
         <h3>Rotation · degrees</h3><div class="field-row triple"><label>X<input id="rotX" type="number" step="1"></label><label>Y<input id="rotY" type="number" step="1"></label><label>Z<input id="rotZ" type="number" step="1"></label></div>
         <h3>Local size · mm</h3><div class="field-row triple"><label>Width<input id="sizeX" type="number" min="0.1" step="0.1"></label><label>Depth<input id="sizeY" type="number" min="0.1" step="0.1"></label><label>Height<input id="sizeZ" type="number" min="0.1" step="0.1"></label></div>
-        <button id="applyTransform" class="wide">Apply dimensions & position</button><button id="placeOnBed" class="wide subtle">Place on build plane</button><p id="partStats" class="hint"></p><button id="deleteParts" class="wide danger">Delete selected</button>
+        <button id="applyTransform" class="wide">Apply dimensions & position</button><div id="primitiveProperties" hidden><h3>Shape options</h3><p class="hint">These settings apply to the original shape before resizing.</p><div id="primitiveParameters"></div><button id="applyPrimitiveOptions" class="wide">Apply shape options</button></div><button id="placeOnBed" class="wide subtle">Place on build plane</button><p id="partStats" class="hint"></p><button id="deleteParts" class="wide danger">Delete selected</button>
       </section>
       <details class="workspace-guide"><summary>Quick guide</summary><p>Build a box or trace a closed outline in Sketch. Add another solid where you want a hole, select the base first and the cutter second, then Cut.</p><p>Use Sculpt to pull, push, grab and smooth vertices. Right-drag to see the back. Save the project to keep everything editable.</p><p>Undo: Ctrl+Z. Redo: Ctrl+Shift+Z. Fit: F. Delete selected: Delete.</p></details>
       <div class="local-note">LOCAL BY DESIGN<small>Your drawings and models stay in this browser. Save a project file for a portable backup.</small></div>

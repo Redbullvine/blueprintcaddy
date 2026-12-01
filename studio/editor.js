@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { OrbitControls } from '../vendor/three/controls/OrbitControls.js';
-import { TransformControls } from '../vendor/three/controls/TransformControls.js';
+import { BlueprintTransformControls } from './transform-controls.js';
 import { identity, clone, bounds, worldMesh, meshStats, adjacency, sculpt, validateProject, requireNumber, History, LIMITS } from './mesh.js';
 import { SHAPES, SHAPE_BY_KIND } from './solid-library.js';
 import { TEMPLATES, TEMPLATE_BY_ID, placeTemplate } from './templates.js';
@@ -59,7 +59,7 @@ catch (e) { status('WebGL is unavailable. Enable hardware acceleration or use a 
 renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2)); renderer.setSize(600, 600); renderer.outputColorSpace = THREE.SRGBColorSpace;
 viewport.prepend(renderer.domElement); renderer.domElement.setAttribute('aria-label', 'Interactive 3D model');
 const orbit = new OrbitControls(camera, renderer.domElement); orbit.enableDamping = true; orbit.dampingFactor = 0.12; orbit.target.set(0, 0, 20); orbit.minDistance = 2; orbit.maxDistance = 10000;
-const gizmo = new TransformControls(camera, renderer.domElement); gizmo.setSize(0.9); scene.add(gizmo.getHelper());
+const gizmo = new BlueprintTransformControls(camera, renderer.domElement); gizmo.setSize(0.9); scene.add(gizmo.getHelper());
 const hemi = new THREE.HemisphereLight('#d8ecff', '#263a50', 2.2); hemi.up.set(0,0,1); scene.add(hemi);
 const light = new THREE.DirectionalLight('#ffffff', 3.2); light.position.set(100,-150,240); scene.add(light);
 const rim = new THREE.DirectionalLight('#9cbfff', 1.5); rim.position.set(-140,120,150); scene.add(rim);
@@ -132,6 +132,7 @@ function syncSelection() {
     list.append(row);
   }
   const p=part(); $('properties').hidden=!p; $('selectionEmpty').hidden=!!p;
+  renderPrimitiveProperties(p);
   $('editLettering').hidden=selected.length!==1||!p?.textSource;
   if(!p)return;
   $('partName').value=p.name;$('partColor').value=p.color;
@@ -140,6 +141,12 @@ function syncSelection() {
   const box=bounds(worldMesh(p));
   $('selectionNote').textContent=selected.length>1?`${selected.length} selected. Properties edit the first part; combine uses selection order.`:'Move with the handles or type exact values.';
   $('partStats').textContent=`${(p.mesh.indices.length/3).toLocaleString()} triangles · World bounds ${box.size.map(v=>v.toFixed(1)).join(' × ')} mm`;
+}
+function renderPrimitiveProperties(p){
+  const source=p?.primitiveSource,definition=source&&SHAPE_BY_KIND[source.kind];
+  $('primitiveProperties').hidden=!definition?.controls.length;$('primitiveParameters').replaceChildren();
+  if(!definition)return;
+  for(const field of definition.controls){const label=document.createElement('label');label.textContent=field.label;const input=document.createElement('input');input.type='number';input.dataset.shapeParameter=field.key;input.min=field.min;input.max=field.max;input.step=field.step;input.value=source[field.key]??field.value;label.append(input);$('primitiveParameters').append(label);}
 }
 function sync() {
   $('projectTitle').value=project.title; $('partCount').textContent=project.parts.length;
@@ -274,30 +281,19 @@ gizmo.addEventListener('mouseUp',()=>{
   try{p.transform={position:obj.position.toArray(),rotation:[obj.rotation.x,obj.rotation.y,obj.rotation.z].map(v=>v*180/Math.PI),scale:obj.scale.toArray()};validateProject(project);worldMesh(p);history.push(before);changed('Part transformed.');}catch(e){project=before;sync();status('Transform rejected: '+e.message,true);}
 });
 
-function showShapeParameters() {
-  const definition=SHAPE_BY_KIND[$('solidKind').value];
-  $('shapeDescription').textContent=definition.description;
-  $('shapeParameters').replaceChildren();
-  for(const field of definition.controls){
-    const label=document.createElement('label');label.textContent=field.label;
-    const input=document.createElement('input');input.type='number';input.id=field.key==='radius'?'solidRadius':'solid-'+field.key;input.dataset.shapeParameter=field.key;
-    input.min=field.min;input.max=field.max;input.step=field.step;input.value=field.value;label.append(input);$('shapeParameters').append(label);
-  }
-}
 function populateShapes(){
   const groups=new Map();
   for(const definition of SHAPES){
     if(!groups.has(definition.group)){const group=document.createElement('optgroup');group.label=definition.group;groups.set(definition.group,group);$('solidKind').append(group);}
     const option=document.createElement('option');option.value=definition.kind;option.textContent=definition.name;groups.get(definition.group).append(option);
   }
-  $('shapeCount').textContent=`${SHAPES.length} shapes · Exact outer dimensions in millimeters.`;
-  showShapeParameters();
+  $('shapeCount').textContent=`${SHAPES.length} shapes · Choose one to add it, then edit dimensions on the right.`;
 }
 populateShapes();
-async function addSolid(kind = $('solidKind').value){await geometry('Building solid…',async()=>{
-  const params={kind,width:Number($('solidWidth').value),depth:Number($('solidDepth').value),height:Number($('solidHeight').value)};
-  for(const input of $('shapeParameters').querySelectorAll('input'))params[input.dataset.shapeParameter]=Number(input.value);
-  const mesh=await request('primitive',params);const p=partFrom(mesh,SHAPE_BY_KIND[kind].name,{kind});putOnBed(p);addPart(p,'Solid added. Set its size and position in Part properties.');
+async function addSolid(kind){await geometry('Building solid…',async()=>{
+  const definition=SHAPE_BY_KIND[kind];if(!definition)throw new Error('Choose a shape.');
+  const [width,depth,height]=definition.size,params={kind,width,depth,height};for(const field of definition.controls)params[field.key]=field.value;
+  const mesh=await request('primitive',params);const p=partFrom(mesh,definition.name,{kind,primitiveSource:params});putOnBed(p);addPart(p,'Solid added and selected. Set its size and position in Part properties.');
 });}
 async function combine(operation){if(selected.length<2)throw new Error('Select at least two parts. Shift-click parts in the list or viewport.');const parts=selected.map(id=>project.parts.find(p=>p.id===id));await geometry('Calculating solid operation…',async()=>{const mesh=await request('combine',{parts,operation});const p=partFrom(mesh,operation==='subtract'?`${parts[0].name} · cut`:operation==='union'?'Joined solid':'Intersection',{color:parts[0].color,sculpted:parts.some(p=>p.sculpted)});commit(()=>{project.parts=project.parts.filter(p=>!selected.includes(p.id));project.parts.push(p);selected=[p.id];},'Solid operation complete. Undo restores the original parts.');});}
 let editingTextId=null, textPreviewTimer, textPreviewVersion=0;
@@ -444,15 +440,15 @@ document.querySelectorAll('[data-transform]').forEach(b=>b.onclick=()=>{if(busy)
 document.querySelectorAll('[data-view]').forEach(b=>b.onclick=()=>{if(!busy)setView(b.dataset.view);});
 document.querySelectorAll('[data-brush]').forEach(b=>b.onclick=()=>{brush=b.dataset.brush;fillPlane=null;clearCopy();document.querySelectorAll('[data-brush]').forEach(el=>el.classList.toggle('active',el===b));});
 on('applyCopy','click',async()=>{if(!copySelection?.destination)throw new Error('Choose a source and destination first.');const choice=copySelection,original=project.parts.find(p=>p.id===choice.sourceId);if(!original)throw new Error('Source part is no longer available.');await geometry('Copying shape…',async()=>{let p;if(choice.mode==='clone'){p=clone(original);p.id=crypto.randomUUID();p.name=(original.name+' clone').slice(0,100);p.transform.position=p.transform.position.map((n,i)=>n+choice.destination[i]-choice.source[i]);}else{const d=choice.radius*2,sphere=await request('primitive',{kind:'sphere',width:d,depth:d,height:d}),cut=partFrom(sphere,'Capture');cut.transform.position=choice.source;const mesh=await request('combine',{parts:[original,cut],operation:'intersect'});if(!meshStats(mesh).closed)throw new Error('The captured chunk is not a closed solid.');p=partFrom(mesh,'Copied chunk',{color:original.color,sculpted:true});p.transform.position=choice.destination.map((n,i)=>n-choice.source[i]);}commit(()=>{project.parts.push(p);selected=[p.id];},'Copy added as a separate part. Undo removes it.');clearCopy();});});
-on('solidKind','change',showShapeParameters);
-on('starterSize','click',()=>{const definition=SHAPE_BY_KIND[$('solidKind').value];['solidWidth','solidDepth','solidHeight'].forEach((id,i)=>$(id).value=definition.size[i]);showShapeParameters();status('Starter dimensions filled. Choose Add solid to create the shape.');});
-on('addSolid','click',()=>addSolid());on('emptyBox','click',()=>addSolid('box'));on('emptySketch','click',()=>{setMode('sketch');$('referenceFile').click();});on('addSculptSphere','click',()=>addSolid('sphere'));on('figureStarter','click',figure);
+on('solidKind','change',async()=>{const kind=$('solidKind').value;if(!kind)return;try{await addSolid(kind);}finally{$('solidKind').value='';}});
+on('emptyBox','click',()=>addSolid('box'));on('emptySketch','click',()=>{setMode('sketch');$('referenceFile').click();});on('addSculptSphere','click',()=>addSolid('sphere'));on('figureStarter','click',figure);
 on('joinParts','click',()=>combine('union'));on('cutParts','click',()=>combine('subtract'));on('intersectParts','click',()=>combine('intersect'));
 on('blendParts','click',async()=>{if(selected.length<2)throw new Error('Select at least two overlapping parts first.');const ids=[...selected],parts=ids.map(id=>project.parts.find(p=>p.id===id));await geometry('Blending selected parts…',async()=>{const mesh=await request('blend',{parts,softness:Number($('brushStrength').value)}),p=partFrom(mesh,'Blended sculpt',{color:parts[0].color,sculpted:true});commit(()=>{project.parts=project.parts.filter(p=>!ids.includes(p.id));project.parts.push(p);selected=[p.id];},'Parts blended. Undo restores the originals.');});});
 on('fitView','click',fit);on('wireframe','click',()=>{wire=!wire;$('wireframe').classList.toggle('active',wire);for(const obj of models.children)obj.material.wireframe=wire;});
 on('brushRadius','input',()=>{$('radiusReadout').textContent=$('brushRadius').value+' mm';});on('brushStrength','input',()=>{$('strengthReadout').textContent=Math.round(Number($('brushStrength').value)*100)+'%';});
 on('refineMesh','click',async()=>{const p=part();if(!p)throw new Error('Select a part to subdivide.');await geometry('Subdividing the surface…',async()=>{const mesh=await request('refine',{part:p,spacing:Number($('meshSpacing').value)});commit(()=>{p.mesh=mesh;p.transform=identity();delete p.textSource;},'Mesh subdivided. Smaller brushes can now shape more detail.');});});
 on('applyTransform','click',()=>{const p=part();if(!p)return;const current=bounds(p.mesh).size;const t={position:[],rotation:[],scale:[]};for(let i=0;i<3;i++){const a='XYZ'[i];t.position.push(Number($('pos'+a).value));t.rotation.push(Number($('rot'+a).value));t.scale.push(requireNumber(Number($('size'+a).value),.1,1000,'Size')/current[i]);}commit(()=>{p.transform=t;worldMesh(p);},'Exact dimensions and position applied.');});
+on('applyPrimitiveOptions','click',async()=>{const p=part();if(!p?.primitiveSource)throw new Error('Select an unsculpted shape first.');const params={...p.primitiveSource};for(const input of $('primitiveParameters').querySelectorAll('input'))params[input.dataset.shapeParameter]=Number(input.value);await geometry('Updating shape options…',async()=>{const mesh=await request('primitive',params);commit(()=>{p.mesh=mesh;p.primitiveSource=params;},'Shape options updated. Undo restores the previous shape.');});});
 on('partName','change',()=>{const p=part();if(p)commit(()=>p.name=$('partName').value.trim()||'Untitled part','Part renamed.');});
 on('partColor','change',()=>{const p=part();if(p)commit(()=>p.color=$('partColor').value,'Part color updated.');});
 on('placeOnBed','click',()=>{if(part())commit(()=>putOnBed(part()),'Part placed on Z = 0.');});
