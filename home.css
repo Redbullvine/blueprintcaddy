@@ -1,0 +1,57 @@
+.pallet-tools,
+.pallet-route .product-home {
+  display: none;
+}
+
+.pallet-route .pallet-tools {
+  display: contents;
+}
+
+.product-home {
+  max-width: 56rem;
+  margin: 0 auto;
+  padding: clamp(3rem, 11vw, 8rem) clamp(1.25rem, 5vw, 3rem);
+}
+
+.product-home h1 {
+  font-size: clamp(2.35rem, 6.5vw, 4.5rem);
+  line-height: 1.08;
+  letter-spacing: -.035em;
+  margin: 0 0 1.25rem;
+}
+
+.product-home h1 span {
+  display: block;
+  color: #1d4f8f;
+}
+
+.product-home p {
+  max-width: 37rem;
+  line-height: 1.6;
+}
+
+.product-home nav {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.65rem 1.25rem;
+  margin: 1.75rem 0;
+}
+
+.product-home nav a {
+  color: #1d4f8f;
+  padding: .65rem 0;
+}
+
+.product-home nav .home-primary {
+  color: #fff;
+  background: #1d4f8f;
+  border-radius: .4rem;
+  font-weight: 650;
+  padding-inline: 1rem;
+  text-decoration: none;
+}
+
+.product-home .home-note {
+  font-size: .9rem;
+}

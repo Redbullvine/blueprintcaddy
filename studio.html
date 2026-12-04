@@ -9,10 +9,16 @@
   <script type="importmap">{"imports":{"three":"./vendor/three/build/three.module.js"}}</script>
 </head>
 <body>
+  <dialog id="draftsDialog" aria-labelledby="draftsTitle">
+    <form method="dialog"><button class="dialog-close" aria-label="Close local drafts">×</button></form>
+    <h2 id="draftsTitle">Local drafts</h2>
+    <p>These drafts are stored in this browser. Save a project file for a portable copy.</p>
+    <div id="draftsList" class="button-stack"></div>
+  </dialog>
   <header class="topbar">
-    <a class="brand" href="studio.html" title="Blueprint Caddy 3D Studio"><span class="brand-mark">B<span>c</span></span><span>BLUEPRINT CADDY<small>3D STUDIO</small></span></a>
+    <a class="brand" href="./" aria-label="Blueprint Caddy Home"><span>BLUEPRINT CADDY<small>3D STUDIO</small></span></a>
     <div class="project-title"><input id="projectTitle" aria-label="Project title" maxlength="80" value="Untitled model"><span id="saveState">Local workspace</span></div>
-    <div class="top-actions"><a href="photo-to-sketch.html">Photo to Sketch</a><button id="newProject">New</button><button id="openProject">Open project</button><button id="saveProject">Save project</button><button class="primary" id="checkPrint">Check & export STL</button></div>
+    <div class="top-actions"><a href="photo-to-sketch.html">Photo to Sketch</a><button id="newProject">New</button><button id="openProject">Open project</button><button id="localDrafts" hidden>Local drafts</button><button id="saveProject">Save project</button><button class="primary" id="checkPrint">Check & export STL</button></div>
   </header>
   <main class="workspace">
     <aside class="tool-panel">
@@ -77,7 +83,7 @@
       <div id="viewport" tabindex="0" aria-label="3D canvas. Left drag to orbit in Build, right drag to orbit in Sculpt. Scroll to zoom.">
         <div class="viewport-badge"><span class="live-dot"></span><span id="viewLabel">Perspective</span><span class="units-badge" title="Dimensions use millimeters. Each grid square is 10 by 10 mm.">Grid square = 10 mm</span></div>
         <div class="view-controls"><button data-view="iso" title="Perspective view">3D</button><button data-view="front">Front</button><button data-view="back">Back</button><button data-view="right">Right</button><button data-view="top">Top</button><button id="fitView" title="Fit model (F)">Fit</button><button id="wireframe">Wire</button></div>
-        <div id="emptyState" class="empty-state"><span class="empty-glyph">◇</span><h1>From an idea to a real object.</h1><p>Draw with dimensions. Build in 3D.<br>Shape every side by hand.</p><div><button id="emptyTemplates" class="primary">Browse templates</button><button id="emptyBox">Create a solid</button><button id="emptySketch">Start from a sketch</button></div></div>
+        <div id="emptyState" class="empty-state"><span class="empty-glyph">◇</span><h1>Start a 3D project</h1><p>Create a solid, choose a template, or open a saved project.</p><div><button id="emptyTemplates" class="primary">Browse templates</button><button id="emptyBox">Create a solid</button><button id="emptySketch">Start from a sketch</button></div></div>
         <div id="busyOverlay" class="busy-overlay" hidden><span class="spinner"></span><span id="busyLabel">Starting geometry engine…</span></div>
         <div class="axis-key"><span class="x">X</span><span class="y">Y</span><span class="z">Z</span></div>
         <div id="navigationHint" class="navigation-hint">Drag to orbit · Right drag to pan · Scroll to zoom · Shift-click to select parts</div>
