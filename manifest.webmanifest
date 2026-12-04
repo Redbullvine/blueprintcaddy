@@ -1,0 +1,16 @@
+{
+  "name": "Blueprint Caddy 3D Studio",
+  "short_name": "Blueprint Caddy",
+  "description": "Design 3D printables on your phone or tablet: start from templates or build from scratch, then export STL.",
+  "start_url": "studio.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#10151d",
+  "theme_color": "#121a25",
+  "icons": [
+    { "src": "assets/icons/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "assets/icons/icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "assets/icons/icon-1024.png", "sizes": "1024x1024", "type": "image/png", "purpose": "any" }
+  ]
+}

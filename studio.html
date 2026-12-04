@@ -1,27 +1,38 @@
 <!doctype html>
 <html lang="en">
 <head>
-  <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#121a25">
+  <meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Blueprint Caddy">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="apple-touch-icon" href="assets/icons/apple-touch-icon.png">
+  <link rel="icon" type="image/png" sizes="192x192" href="assets/icons/icon-192.png">
   <meta name="description" content="Draw, dimension, build and sculpt real 3D models in Blueprint Caddy.">
   <title>Blueprint Caddy · 3D Studio</title>
   <link rel="stylesheet" href="studio/studio.css">
   <link rel="stylesheet" href="studio/ring-designer.css">
+  <link rel="stylesheet" href="studio/mobile.css">
   <script type="importmap">{"imports":{"three":"./vendor/three/build/three.module.js"}}</script>
 </head>
 <body>
   <dialog id="draftsDialog" aria-labelledby="draftsTitle">
     <form method="dialog"><button class="dialog-close" aria-label="Close local drafts">×</button></form>
-    <h2 id="draftsTitle">Local drafts</h2>
-    <p>These drafts are stored in this browser. Save a project file for a portable copy.</p>
+    <h2 id="draftsTitle">My projects</h2>
+    <p>Projects save automatically on this device as you work. Export a project file to back it up or move it to another device.</p>
     <div id="draftsList" class="button-stack"></div>
+    <div class="section-rule"></div>
+    <div class="field-row"><button id="importProjectFile" type="button">Import project file</button><button id="exportProjectFile" type="button">Export project file</button></div>
   </dialog>
   <header class="topbar">
     <a class="brand" href="./" aria-label="Blueprint Caddy Home"><span>BLUEPRINT CADDY<small>3D STUDIO</small></span></a>
     <div class="project-title"><input id="projectTitle" aria-label="Project title" maxlength="80" value="Untitled model"><span id="saveState">Local workspace</span></div>
-    <div class="top-actions"><a href="photo-to-sketch.html">Photo to Sketch</a><button id="newProject">New</button><button id="openProject">Open project</button><button id="localDrafts" hidden>Local drafts</button><button id="saveProject">Save project</button><button class="primary" id="checkPrint">Check & export STL</button></div>
+    <div class="top-actions"><a href="photo-to-sketch.html">Photo to Sketch</a><button id="newProject">New</button><button id="localDrafts">My projects</button><button id="openProject" title="Open a .bc3d project file">Open file</button><button id="saveProject" title="Save a portable .bc3d project file">Save file</button><button class="primary" id="checkPrint">Check & export STL</button></div>
   </header>
   <main class="workspace">
-    <aside class="tool-panel">
+    <aside class="tool-panel" aria-label="Tools">
+      <button class="sheet-handle" type="button" aria-label="Close tools"></button>
       <div class="panel-eyebrow">MAKE IT YOURSELF <span>mm</span></div>
       <div class="mode-tabs" role="tablist" aria-label="Workspace mode"><button data-mode="build" class="active" role="tab" aria-selected="true">Build</button><button data-mode="sketch" role="tab" aria-selected="false">Sketch</button><button data-mode="sculpt" role="tab" aria-selected="false">Sculpt</button></div>
       <section id="buildPanel" class="mode-panel">
@@ -90,7 +101,8 @@
       </div>
       <div class="statusbar"><span id="status" role="status" aria-live="polite">Starting local geometry engine…</span><span id="meshCount">0 parts</span></div>
     </section>
-    <aside class="properties-panel">
+    <aside class="properties-panel" aria-label="Your model">
+      <button class="sheet-handle" type="button" aria-label="Close model panel"></button>
       <div class="panel-eyebrow">YOUR MODEL <span id="partCount">0</span></div><div id="partList" class="part-list"><p class="hint">Your parts will appear here.</p></div>
       <div id="selectionEmpty" class="selection-empty"><span>◇</span><h2>Select a part</h2><p class="hint">Inspect dimensions and place every piece precisely.</p></div>
       <section id="properties" hidden>
@@ -106,6 +118,12 @@
       <div class="local-note">LOCAL BY DESIGN<small>Your drawings and models stay in this browser. Save a project file for a portable backup.</small></div>
     </aside>
   </main>
+  <nav class="mobile-dock" aria-label="Studio sections">
+    <button type="button" class="dock-tools" data-sheet="tools" aria-pressed="false"><span class="dock-icon" aria-hidden="true">✚</span>Tools</button>
+    <button type="button" class="dock-model" data-sheet="model" aria-pressed="false"><span class="dock-icon" aria-hidden="true">◇</span>Model <span class="dock-count"></span></button>
+    <button type="button" class="dock-menu" data-sheet="menu" aria-pressed="false"><span class="dock-icon" aria-hidden="true">☰</span>Projects</button>
+    <button type="button" class="dock-export"><span class="dock-icon" aria-hidden="true">⇪</span>Export</button>
+  </nav>
   <dialog id="printDialog"><form method="dialog"><button class="dialog-close" aria-label="Close export dialog">×</button></form><p class="panel-eyebrow">PREPARE FOR YOUR SLICER</p><h2>Check your model</h2><p>STL uses millimeters. Export removable components one at a time. Choosing all parts fuses overlapping solids.</p><label>Export component<select id="printPart"></select></label><h3>Build volume · mm</h3><div class="field-row triple"><label>X<input id="bedX" type="number" value="256" min="1" max="2000"></label><label>Y<input id="bedY" type="number" value="256" min="1" max="2000"></label><label>Z<input id="bedZ" type="number" value="256" min="1" max="2000"></label></div><p class="hint">Enter your printer's actual usable volume; 256 mm is only a starting value.</p><button id="runPrintCheck" class="wide">Run geometry checks</button><div id="printResults" class="print-results" role="status"></div><button id="downloadSTL" class="primary wide" disabled>Download STL</button><p class="footnote">Open the STL in Bambu Studio, select your printer and material, inspect layers and supports, then slice. This app does not send a print job.</p></dialog>
   <dialog id="aeroDialog"><form method="dialog"><button class="dialog-close" aria-label="Close Aero Mini builder">×</button></form><p class="panel-eyebrow">AERO MINI · PROTOTYPE</p><h2>A boat you can resize</h2><p>Start with the 14-inch Aero-2 proportions. Hull sections, decks and fittings regenerate from these dimensions.</p><div class="field-row triple"><label>Length · mm<input id="aeroLength" type="number" min="320" max="420" step="0.1"></label><label>Beam · mm<input id="aeroBeam" type="number" min="136" max="180" step="0.1"></label><label>Hull depth · mm<input id="aeroDepth" type="number" min="50" max="68" step="0.1"></label></div><div class="field-row"><label>Nominal wall · mm<input id="aeroWall" type="number" min="2" max="3.2" step="0.1"></label><label>Fit clearance · mm<input id="aeroClearance" type="number" min="0.2" max="0.7" step="0.05"></label></div><details><summary>Motor and steering reservations</summary><p class="hint">These are placeholder dimensions. Measure the chosen hardware before making the final mounts.</p><div class="field-row"><label>Motor diameter · mm<input id="aeroMotorDiameter" type="number" min="14" max="30" step="0.1"></label><label>Motor length · mm<input id="aeroMotorLength" type="number" min="20" max="45" step="0.1"></label></div><div class="field-row triple"><label>Shaft tube OD · mm<input id="aeroShaftTube" type="number" min="4" max="8" step="0.1"></label><label>Shaft angle · °<input id="aeroShaftAngle" type="number" min="5" max="12" step="0.5"></label><label>Rudder post · mm<input id="aeroRudderPost" type="number" min="2" max="4" step="0.1"></label></div></details><label class="check-label"><input id="aeroHardware" type="checkbox"> Show reference hardware</label><p class="hint">Blue hardware shapes reserve space and are excluded from STL export. The propeller disk shows clearance, not a printable propeller.</p><p id="aeroRebuildNote" class="hint"></p><button id="buildAeroMini" class="primary wide">Build Aero Mini</button><p id="aeroError" role="alert"></p><p class="footnote">Hull length excludes the rudder. Hull depth excludes seats. Larger settings may need more print sections. This prototype needs measured hardware, deck retention, sealing, balance and water testing before use.</p></dialog>
   <dialog id="letteringDialog" aria-labelledby="letteringHeading">
@@ -154,5 +172,6 @@
   </dialog>
   <dialog id="confirmDialog"><h2 id="confirmTitle">Start a new project?</h2><p id="confirmText">Save a project file first if you want to keep the current model.</p><div class="field-row"><button id="cancelConfirm">Cancel</button><button id="acceptConfirm" class="primary">Continue</button></div></dialog>
   <input type="file" id="projectFile" accept=".bc3d,.json" hidden><input type="file" id="referenceFile" accept="image/png,image/jpeg,image/webp" hidden>
+  <script type="module" src="studio/mobile.js"></script>
   <script type="module" src="studio/editor.js"></script>
 </body></html>

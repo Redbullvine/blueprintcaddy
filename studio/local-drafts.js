@@ -48,3 +48,17 @@ export function saveDraft(db, id, project) {
     store.put(project, id);
   });
 }
+
+export function deleteDraft(db, id) {
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction('projects', 'readwrite');
+    tx.oncomplete = resolve;
+    tx.onabort = () => reject(tx.error);
+    const store = tx.objectStore('projects');
+    const indexRequest = store.get(draftIndexKey);
+    indexRequest.onsuccess = () => {
+      store.put((indexRequest.result ?? []).filter(draft => draft.id !== id), draftIndexKey);
+    };
+    store.delete(id);
+  });
+}

@@ -5,7 +5,7 @@ const bundle = new URL('./www/', import.meta.url);
 const files = [
   'index.html', 'home.css', 'styles.css', 'app.js',
   'studio.html', 'photo-to-sketch.html', 'photo-to-sketch.js', 'photo-to-sketch.css',
-  'studio', 'lib', 'modules', 'assets/templates', 'samples',
+  'manifest.webmanifest', 'studio', 'lib', 'modules', 'assets/templates', 'assets/icons', 'samples',
   'examples/sketch-reference.png', 'THIRD-PARTY-NOTICES.txt',
   'vendor/fonts', 'vendor/manifold',
   'vendor/three/LICENSE', 'vendor/three/build/three.core.js', 'vendor/three/build/three.module.js',
