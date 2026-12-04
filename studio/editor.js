@@ -8,13 +8,15 @@ import { FONTS, FONT_BY_ID } from './font-catalog.js';
 import { textConfig } from './text-config.js';
 import { AERO_DEFAULTS, aeroConfig } from './aero-mini.js';
 import { createRingDesigner } from './ring-designer.js';
+import { openDrafts, listDrafts, loadDraft, saveDraft, deleteDraft } from './local-drafts.js';
+import { isTouch, closeSheets } from './mobile.js';
 
 const $ = id => document.getElementById(id);
 const blank = () => ({ format: 'blueprint-caddy-3d', version: 1, title: 'Untitled model', parts: [], reference: null, sketch: { plane: 'XY', points: [], closed: false, depth: 10 } });
 let project = blank(), selected = [], mode = 'build', transformMode = 'select', brush = 'pull', wire = false, busy = false, dirty = false;
 let selectedPoint = -1, drawAnchor = null, calibration = null, pointerStart = null, stroke = null, pointDrag = null, transformBefore = null, pendingSTL = null, fillPlane = null, copySelection = null;
 const history = new History(), objects = new Map(), pending = new Map();
-let worker, requestId = 0, autosaveTimer, db;
+let worker, requestId = 0, autosaveTimer, db, draftId;
 const viewport = $('viewport');
 
 function status(message, error = false) { $('status').textContent = message; $('status').classList.toggle('error', error); }
@@ -163,7 +165,7 @@ function setMode(next) {
   for(const name of ['build','sketch','sculpt']){$(name+'Panel').hidden=name!==mode;const btn=document.querySelector(`[data-mode="${name}"]`);btn.classList.toggle('active',name===mode);btn.setAttribute('aria-selected',String(name===mode));}
   orbit.mouseButtons.LEFT=mode==='build'?THREE.MOUSE.ROTATE:null;orbit.mouseButtons.RIGHT=mode==='sculpt'?THREE.MOUSE.ROTATE:THREE.MOUSE.PAN;orbit.mouseButtons.MIDDLE=THREE.MOUSE.PAN;orbit.enableRotate=mode!=='sketch';orbit.touches.ONE=mode==='build'?THREE.TOUCH.ROTATE:null;
   orbit.touches.TWO=mode==='sculpt'?THREE.TOUCH.DOLLY_ROTATE:THREE.TOUCH.DOLLY_PAN;
-  $('navigationHint').textContent=mode==='sculpt'?'Drag a part to sculpt · Drag empty space to orbit · Right drag to orbit · Middle drag to pan · Scroll to zoom':mode==='sketch'?'Click to draw · Edit mode to move points · Right drag to pan · Scroll to zoom':'Drag to orbit · Right drag to pan · Scroll to zoom · Shift-click to select parts';
+  $('navigationHint').textContent=isTouch()?(mode==='sculpt'?'One finger sculpts · Two fingers rotate and zoom':mode==='sketch'?'Tap to draw · Two fingers pan and zoom':'One finger orbits · Two fingers pan and zoom · Tap to select'):mode==='sculpt'?'Drag a part to sculpt · Drag empty space to orbit · Right drag to orbit · Middle drag to pan · Scroll to zoom':mode==='sketch'?'Click to draw · Edit mode to move points · Right drag to pan · Scroll to zoom':'Drag to orbit · Right drag to pan · Scroll to zoom · Shift-click to select parts';
   if(mode==='sketch')setView(project.sketch.plane==='XY'?'top':project.sketch.plane==='XZ'?'front':'right');
   sync();
 }
@@ -483,7 +485,17 @@ on('removeReference','click',()=>{if(project.reference)commit(()=>project.refere
 on('calibrateReference','click',()=>{if(!project.reference)throw new Error('Upload a reference image first.');calibration=[];status('Pick the first end of a known measurement on the reference.');});
 
 function filename(ext){return(project.title||'model').replace(/[^a-z0-9_-]/gi,'-').slice(0,80)+ext;}
-function download(data,name,type){const url=URL.createObjectURL(new Blob([data],{type}));const a=document.createElement('a');a.href=url;a.download=name;a.hidden=true;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),30000);}
+// On iPhone/iPad, hand files to the share sheet (Save to Files, AirDrop, slicer apps).
+// Elsewhere, or if sharing is unavailable, fall back to a normal download.
+function download(data,name,type){
+  if(isTouch()&&navigator.canShare){
+    try{const file=new File([data],name,{type:type||'application/octet-stream'});
+      if(navigator.canShare({files:[file]})){navigator.share({files:[file],title:name}).then(()=>status(`${name} shared.`)).catch(error=>{if(error?.name!=='AbortError')saveFile(data,name,type);});return;}
+    }catch{}
+  }
+  saveFile(data,name,type);
+}
+function saveFile(data,name,type){const url=URL.createObjectURL(new Blob([data],{type}));const a=document.createElement('a');a.href=url;a.download=name;a.hidden=true;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),30000);}
 const ringDesigner=createRingDesigner({request,download,apply(result,name,editing){
   const old=project.ringSources?.find(s=>s.id===editing),oldIds=new Set(old?.partIds||[]),other=project.parts.filter(p=>!oldIds.has(p.id));
   if(other.length+result.parts.length>LIMITS.parts)throw new Error('This ring needs more available part slots. Save the project and open a new workspace.');
@@ -497,11 +509,116 @@ on('openClassRing','click',()=>{const source=project.ringSources?.find(s=>s.id==
 async function confirmReplace(title){if(!dirty&&!project.parts.length&&!project.reference&&!project.sketch.points.length)return true;return new Promise(resolve=>{$('confirmTitle').textContent=title;$('confirmDialog').showModal();const end=v=>{$('confirmDialog').close();$('acceptConfirm').onclick=null;$('cancelConfirm').onclick=null;$('confirmDialog').oncancel=null;resolve(v);};$('acceptConfirm').onclick=()=>end(true);$('cancelConfirm').onclick=()=>end(false);$('confirmDialog').oncancel=e=>{e.preventDefault();end(false);};});}
 on('projectTitle','change',()=>{const title=$('projectTitle').value.trim()||'Untitled model';commit(()=>project.title=title,'Project renamed.');});
 on('saveProject','click',()=>{validateProject(project);download(JSON.stringify(project),filename('.bc3d'),'application/json');dirty=false;$('saveState').textContent='Project download requested';status('Project download started. Keep the .bc3d file to reopen meshes and reference images.');});
-on('newProject','click',async()=>{if(!await confirmReplace('Start a new project?'))return;history.push(project);project=blank();selected=[];selectedPoint=-1;setMode('build');changed('New project. Undo restores the previous model.');fit();});
+on('newProject','click',async()=>{if(!await confirmReplace('Start a new project?'))return;await keepCurrentDraft();
+  history.push(project);project=blank();draftId=undefined;selected=[];selectedPoint=-1;setMode('build');
+  dirty=false;pendingSTL=null;$('downloadSTL').disabled=true;$('printResults').replaceChildren();
+  $('saveState').textContent='Local workspace';status('New project. Undo restores the previous model.');fit();});
 on('openProject','click',()=>$('projectFile').click());
-on('projectFile','change',async()=>{const file=$('projectFile').files[0];$('projectFile').value='';if(!file)return;if(file.size>35*1024*1024)throw new Error('Project exceeds the 35 MB loading limit.');const loaded=validateProject(JSON.parse(await file.text()));if(!await confirmReplace('Replace the current project?'))return;history.push(project);project=loaded;selected=project.parts[0]?[project.parts[0].id]:[];selectedPoint=-1;changed('Project opened with editable geometry and reference.');fit();});
-async function openDB(){return new Promise((resolve,reject)=>{const req=indexedDB.open('blueprint-caddy-3d',1);req.onupgradeneeded=()=>req.result.createObjectStore('projects');req.onsuccess=()=>resolve(req.result);req.onerror=()=>reject(req.error);});}
-function scheduleSave(){clearTimeout(autosaveTimer);$('saveState').textContent='Saving local recovery…';autosaveTimer=setTimeout(async()=>{try{db||=await openDB();await new Promise((resolve,reject)=>{const tx=db.transaction('projects','readwrite');tx.objectStore('projects').put(project,'recovery');tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error);tx.onabort=()=>reject(tx.error);});$('saveState').textContent='Recovery saved in this browser';}catch{$('saveState').textContent='Recovery unavailable · Save project file';}},600);}
+on('importProjectFile','click',()=>{$('draftsDialog').close();$('projectFile').click();});
+on('exportProjectFile','click',()=>{$('draftsDialog').close();$('saveProject').click();});
+on('projectFile','change',async()=>{const file=$('projectFile').files[0];$('projectFile').value='';if(!file)return;if(file.size>35*1024*1024)throw new Error('Project exceeds the 35 MB loading limit.');const loaded=validateProject(JSON.parse(await file.text()));if(!await confirmReplace('Replace the current project?'))return;await keepCurrentDraft();history.push(project);project=loaded;draftId=undefined;selected=project.parts[0]?[project.parts[0].id]:[];selectedPoint=-1;changed('Project opened with editable geometry and reference.');fit();});
+async function persistDraft() {
+  clearTimeout(autosaveTimer);
+  autosaveTimer = undefined;
+  if (!draftId) return;
+  const id = draftId;
+  try {
+    if (!db) throw new Error('Local storage unavailable.');
+    await saveDraft(db, id, project);
+    if (draftId === id) $('saveState').textContent = 'Saved on this device';
+  } catch {
+    $('saveState').textContent = 'Could not save on this device · Save a file';
+    throw new Error('This browser could not save the local draft. Save a project file before leaving.');
+  }
+}
+
+function scheduleSave() {
+  clearTimeout(autosaveTimer);
+  draftId ||= crypto.randomUUID();
+  $('saveState').textContent = 'Saving…';
+  autosaveTimer = setTimeout(() => persistDraft().catch(() => {}), 600);
+}
+
+async function keepCurrentDraft() {
+  if (!dirty && !autosaveTimer) return;
+  try {
+    await persistDraft();
+  } catch {
+    if (!window.confirm('The local draft could not be saved. Continue without saving these changes?')) {
+      throw new Error('Save a project file to keep your changes.');
+    }
+  }
+}
+
+on('localDrafts', 'click', async () => {
+  const list = $('draftsList');
+  list.replaceChildren();
+  for (const draft of db ? await listDrafts(db) : []) {
+    const row = document.createElement('div');
+    row.className = 'draft-row';
+    const button = document.createElement('button');
+    button.className = 'draft-open';
+    button.textContent = draft.updated
+      ? `${draft.title}${draft.id === draftId ? ' (open now)' : ''} · ${new Date(draft.updated).toLocaleString()}`
+      : draft.title;
+    const remove = document.createElement('button');
+    remove.className = 'draft-delete danger';
+    remove.textContent = 'Delete';
+    remove.setAttribute('aria-label', `Delete ${draft.title}`);
+    remove.onclick = async () => {
+      if (!window.confirm(`Delete “${draft.title}” from this device? This cannot be undone.`)) return;
+      try { await deleteDraft(db, draft.id); if (draft.id === draftId) draftId = undefined; row.remove(); status('Project deleted from this device.'); }
+      catch (error) { status(error.message, true); }
+      if (!list.querySelector('.draft-row')) list.textContent = 'No saved projects on this device yet.';
+    };
+    button.onclick = async () => {
+      $('draftsDialog').close();
+      try {
+        if (!await confirmReplace('Open this project?')) return;
+        await keepCurrentDraft();
+        const loaded = validateProject(await loadDraft(db, draft.id));
+        history.push(project);
+        project = loaded;
+        draftId = draft.id;
+        selected = project.parts[0] ? [project.parts[0].id] : [];
+        selectedPoint = -1;
+        dirty = false;
+        pendingSTL = null;
+        $('downloadSTL').disabled = true;
+        $('printResults').replaceChildren();
+        $('saveState').textContent = 'Saved on this device';
+        closeSheets();
+        setMode('build');
+        fit();
+        status('Project opened. Changes save on this device automatically.');
+      } catch (error) {
+        status(error.message, true);
+      }
+    };
+    row.append(button, remove);
+    list.append(row);
+  }
+  if (!list.children.length) list.innerHTML = '<p class="draft-empty">No saved projects on this device yet. Start building and your work saves here automatically.</p>';
+  $('draftsDialog').showModal();
+});
+
+document.querySelector('.topbar .brand').addEventListener('click', async event => {
+  if ((!dirty && !autosaveTimer) || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+  event.preventDefault();
+  if (busy) return;
+  const home = event.currentTarget.href;
+  showBusy(true, 'Saving…');
+  try {
+    await persistDraft();
+    dirty = false;
+    location.assign(home);
+  } catch (error) {
+    status(error.message, true);
+  } finally {
+    showBusy(false);
+  }
+});
+
 on('checkPrint','click',()=>{
   const chooser=$('printPart');chooser.replaceChildren();
   const printable=project.parts.filter(p=>p.fabrication!=='reference'),boat=project.parts.some(p=>p.aeroMiniRole||p.ringRole);
@@ -533,7 +650,11 @@ renderer.setAnimationLoop(()=>{orbit.update();renderer.render(scene,camera);});
 resetWorker();showBusy(true,'Starting local geometry engine…');
 try{
   await request('ready');
-  try{db=await openDB();const recovered=await new Promise((resolve,reject)=>{const r=db.transaction('projects').objectStore('projects').get('recovery');r.onsuccess=()=>resolve(r.result);r.onerror=()=>reject(r.error);});if(recovered){project=validateProject(recovered);selected=project.parts[0]?[project.parts[0].id]:[];$('saveState').textContent='Recovered from this browser';}}
-  catch{$('saveState').textContent='Recovery unavailable · Save project file';}
+  try {
+    db = await openDrafts();
+  } catch {
+    $('saveState').textContent = 'Local drafts unavailable · Save project file';
+  }
+  setMode(mode);
   sync();fit();status('Ready. Create a solid, upload a sketch reference, or start a sculpt.');
 }catch(e){status(e.message,true);}finally{showBusy(false);}

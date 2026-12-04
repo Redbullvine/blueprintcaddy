@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#1b3a6b"/><stop offset="1" stop-color="#0c1522"/></linearGradient>
+    <pattern id="grid" width="64" height="64" patternUnits="userSpaceOnUse"><path d="M64 0H0V64" fill="none" stroke="#76a7ff" stroke-opacity=".13" stroke-width="3"/></pattern>
+    <linearGradient id="top" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#9cc0ff"/><stop offset="1" stop-color="#76a7ff"/></linearGradient>
+  </defs>
+  <rect width="1024" height="1024" fill="url(#bg)"/>
+  <rect width="1024" height="1024" fill="url(#grid)"/>
+  <g stroke-linejoin="round">
+    <path d="M512 214 770 363 512 512 254 363Z" fill="url(#top)"/>
+    <path d="M254 363 512 512V810L254 661Z" fill="#3e65ce"/>
+    <path d="M770 363 512 512V810L770 661Z" fill="#2a4a9e"/>
+    <path d="M512 214 770 363V661L512 810 254 661V363Z M254 363 512 512 770 363 M512 512V810" fill="none" stroke="#e8f0ff" stroke-width="18"/>
+  </g>
+  <path d="M206 870H818" stroke="#e8f0ff" stroke-opacity=".75" stroke-width="10"/>
+  <path d="M206 846V894M818 846V894" stroke="#e8f0ff" stroke-opacity=".75" stroke-width="10"/>
+</svg>

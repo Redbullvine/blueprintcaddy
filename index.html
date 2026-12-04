@@ -4,12 +4,25 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <script>
-    if (!new URLSearchParams(location.search).has('pallet')) location.replace('studio.html');
+    if (new URLSearchParams(location.search).has('pallet')) document.documentElement.classList.add('pallet-route');
   </script>
-  <title>Blueprint Caddy 3D Studio</title>
+  <title>Blueprint Caddy 3D Modeling and Printing Tools</title>
+  <meta name="description" content="Build, sketch, and sculpt 3D models, check printable geometry, and export STL files with Blueprint Caddy." />
   <link rel="stylesheet" href="styles.css" />
+  <link rel="stylesheet" href="home.css" />
 </head>
 <body>
+  <main class="product-home">
+    <h1>Blueprint Caddy <span>3D Modeling and Printing Tools</span></h1>
+    <p>Build with precise dimensions, turn sketches into solids, and sculpt by hand. Check your model and export an STL for your slicer.</p>
+    <nav aria-label="Blueprint Caddy tools">
+      <a class="home-primary" href="studio.html">Open 3D Studio</a>
+      <a href="photo-to-sketch.html">Photo to Sketch</a>
+      <a href="?pallet=1">Pallet, product &amp; blueprint tools</a>
+    </nav>
+    <p class="home-note">Your projects stay in this browser. Save a project file to move your work to another device.</p>
+  </main>
+  <div class="pallet-tools">
   <header class="app-header">
     <div>
       <p class="kicker">BlueprintCaddy.app</p>
@@ -263,7 +276,14 @@
     </div>
   </div>
 
-  <script src="lib/dxf-parser.js"></script>
-  <script type="module" src="app.js"></script>
+  </div>
+  <script type="module">
+    if (document.documentElement.classList.contains('pallet-route')) {
+      const parser = document.createElement('script');
+      parser.src = 'lib/dxf-parser.js';
+      parser.onload = () => import('./app.js');
+      document.head.append(parser);
+    }
+  </script>
 </body>
 </html>
