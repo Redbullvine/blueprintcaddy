@@ -1,0 +1,21 @@
+{
+  "name": "blueprint-caddy-ios-prep",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "stage": "node stage-web.mjs",
+    "setup:ios": "npm run stage && cap add ios --packagemanager SPM",
+    "sync:ios": "npm run stage && cap sync ios",
+    "open:ios": "cap open ios"
+  },
+  "dependencies": {
+    "@capacitor/core": "8.6.3",
+    "@capacitor/ios": "8.6.3"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "8.6.3"
+  }
+}

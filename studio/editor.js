@@ -8,13 +8,14 @@ import { FONTS, FONT_BY_ID } from './font-catalog.js';
 import { textConfig } from './text-config.js';
 import { AERO_DEFAULTS, aeroConfig } from './aero-mini.js';
 import { createRingDesigner } from './ring-designer.js';
+import { openDrafts, listDrafts, loadDraft, saveDraft } from './local-drafts.js';
 
 const $ = id => document.getElementById(id);
 const blank = () => ({ format: 'blueprint-caddy-3d', version: 1, title: 'Untitled model', parts: [], reference: null, sketch: { plane: 'XY', points: [], closed: false, depth: 10 } });
 let project = blank(), selected = [], mode = 'build', transformMode = 'select', brush = 'pull', wire = false, busy = false, dirty = false;
 let selectedPoint = -1, drawAnchor = null, calibration = null, pointerStart = null, stroke = null, pointDrag = null, transformBefore = null, pendingSTL = null, fillPlane = null, copySelection = null;
 const history = new History(), objects = new Map(), pending = new Map();
-let worker, requestId = 0, autosaveTimer, db;
+let worker, requestId = 0, autosaveTimer, db, draftId;
 const viewport = $('viewport');
 
 function status(message, error = false) { $('status').textContent = message; $('status').classList.toggle('error', error); }
@@ -497,11 +498,100 @@ on('openClassRing','click',()=>{const source=project.ringSources?.find(s=>s.id==
 async function confirmReplace(title){if(!dirty&&!project.parts.length&&!project.reference&&!project.sketch.points.length)return true;return new Promise(resolve=>{$('confirmTitle').textContent=title;$('confirmDialog').showModal();const end=v=>{$('confirmDialog').close();$('acceptConfirm').onclick=null;$('cancelConfirm').onclick=null;$('confirmDialog').oncancel=null;resolve(v);};$('acceptConfirm').onclick=()=>end(true);$('cancelConfirm').onclick=()=>end(false);$('confirmDialog').oncancel=e=>{e.preventDefault();end(false);};});}
 on('projectTitle','change',()=>{const title=$('projectTitle').value.trim()||'Untitled model';commit(()=>project.title=title,'Project renamed.');});
 on('saveProject','click',()=>{validateProject(project);download(JSON.stringify(project),filename('.bc3d'),'application/json');dirty=false;$('saveState').textContent='Project download requested';status('Project download started. Keep the .bc3d file to reopen meshes and reference images.');});
-on('newProject','click',async()=>{if(!await confirmReplace('Start a new project?'))return;history.push(project);project=blank();selected=[];selectedPoint=-1;setMode('build');changed('New project. Undo restores the previous model.');fit();});
+on('newProject','click',async()=>{if(!await confirmReplace('Start a new project?'))return;await keepCurrentDraft();
+  history.push(project);project=blank();draftId=undefined;selected=[];selectedPoint=-1;setMode('build');
+  dirty=false;pendingSTL=null;$('downloadSTL').disabled=true;$('printResults').replaceChildren();
+  $('saveState').textContent='Local workspace';status('New project. Undo restores the previous model.');fit();});
 on('openProject','click',()=>$('projectFile').click());
-on('projectFile','change',async()=>{const file=$('projectFile').files[0];$('projectFile').value='';if(!file)return;if(file.size>35*1024*1024)throw new Error('Project exceeds the 35 MB loading limit.');const loaded=validateProject(JSON.parse(await file.text()));if(!await confirmReplace('Replace the current project?'))return;history.push(project);project=loaded;selected=project.parts[0]?[project.parts[0].id]:[];selectedPoint=-1;changed('Project opened with editable geometry and reference.');fit();});
-async function openDB(){return new Promise((resolve,reject)=>{const req=indexedDB.open('blueprint-caddy-3d',1);req.onupgradeneeded=()=>req.result.createObjectStore('projects');req.onsuccess=()=>resolve(req.result);req.onerror=()=>reject(req.error);});}
-function scheduleSave(){clearTimeout(autosaveTimer);$('saveState').textContent='Saving local recovery…';autosaveTimer=setTimeout(async()=>{try{db||=await openDB();await new Promise((resolve,reject)=>{const tx=db.transaction('projects','readwrite');tx.objectStore('projects').put(project,'recovery');tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error);tx.onabort=()=>reject(tx.error);});$('saveState').textContent='Recovery saved in this browser';}catch{$('saveState').textContent='Recovery unavailable · Save project file';}},600);}
+on('projectFile','change',async()=>{const file=$('projectFile').files[0];$('projectFile').value='';if(!file)return;if(file.size>35*1024*1024)throw new Error('Project exceeds the 35 MB loading limit.');const loaded=validateProject(JSON.parse(await file.text()));if(!await confirmReplace('Replace the current project?'))return;await keepCurrentDraft();history.push(project);project=loaded;draftId=undefined;selected=project.parts[0]?[project.parts[0].id]:[];selectedPoint=-1;changed('Project opened with editable geometry and reference.');fit();});
+async function persistDraft() {
+  clearTimeout(autosaveTimer);
+  autosaveTimer = undefined;
+  if (!draftId) return;
+  const id = draftId;
+  try {
+    if (!db) throw new Error('Local storage unavailable.');
+    await saveDraft(db, id, project);
+    $('localDrafts').hidden = false;
+    if (draftId === id) $('saveState').textContent = 'Draft saved in this browser';
+  } catch {
+    $('saveState').textContent = 'Local draft unavailable · Save project file';
+    throw new Error('This browser could not save the local draft. Save a project file before leaving.');
+  }
+}
+
+function scheduleSave() {
+  clearTimeout(autosaveTimer);
+  draftId ||= crypto.randomUUID();
+  $('saveState').textContent = 'Saving local draft…';
+  autosaveTimer = setTimeout(() => persistDraft().catch(() => {}), 600);
+}
+
+async function keepCurrentDraft() {
+  if (!dirty && !autosaveTimer) return;
+  try {
+    await persistDraft();
+  } catch {
+    if (!window.confirm('The local draft could not be saved. Continue without saving these changes?')) {
+      throw new Error('Save a project file to keep your changes.');
+    }
+  }
+}
+
+on('localDrafts', 'click', async () => {
+  const list = $('draftsList');
+  list.replaceChildren();
+  for (const draft of await listDrafts(db)) {
+    const button = document.createElement('button');
+    button.textContent = draft.updated
+      ? `${draft.title} · ${new Date(draft.updated).toLocaleString()}`
+      : draft.title;
+    button.onclick = async () => {
+      $('draftsDialog').close();
+      try {
+        if (!await confirmReplace('Open this local draft?')) return;
+        await keepCurrentDraft();
+        const loaded = validateProject(await loadDraft(db, draft.id));
+        history.push(project);
+        project = loaded;
+        draftId = draft.id;
+        selected = project.parts[0] ? [project.parts[0].id] : [];
+        selectedPoint = -1;
+        dirty = false;
+        pendingSTL = null;
+        $('downloadSTL').disabled = true;
+        $('printResults').replaceChildren();
+        $('saveState').textContent = 'Local draft opened';
+        setMode('build');
+        fit();
+        status('Local draft opened. Save a project file for a portable copy.');
+      } catch (error) {
+        status(error.message, true);
+      }
+    };
+    list.append(button);
+  }
+  if (!list.children.length) list.textContent = 'There are no local drafts in this browser.';
+  $('draftsDialog').showModal();
+});
+
+document.querySelector('.topbar .brand').addEventListener('click', async event => {
+  if ((!dirty && !autosaveTimer) || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+  event.preventDefault();
+  if (busy) return;
+  const home = event.currentTarget.href;
+  showBusy(true, 'Saving local draft…');
+  try {
+    await persistDraft();
+    dirty = false;
+    location.assign(home);
+  } catch (error) {
+    status(error.message, true);
+  } finally {
+    showBusy(false);
+  }
+});
+
 on('checkPrint','click',()=>{
   const chooser=$('printPart');chooser.replaceChildren();
   const printable=project.parts.filter(p=>p.fabrication!=='reference'),boat=project.parts.some(p=>p.aeroMiniRole||p.ringRole);
@@ -533,7 +623,11 @@ renderer.setAnimationLoop(()=>{orbit.update();renderer.render(scene,camera);});
 resetWorker();showBusy(true,'Starting local geometry engine…');
 try{
   await request('ready');
-  try{db=await openDB();const recovered=await new Promise((resolve,reject)=>{const r=db.transaction('projects').objectStore('projects').get('recovery');r.onsuccess=()=>resolve(r.result);r.onerror=()=>reject(r.error);});if(recovered){project=validateProject(recovered);selected=project.parts[0]?[project.parts[0].id]:[];$('saveState').textContent='Recovered from this browser';}}
-  catch{$('saveState').textContent='Recovery unavailable · Save project file';}
+  try {
+    db = await openDrafts();
+    $('localDrafts').hidden = !(await listDrafts(db)).length;
+  } catch {
+    $('saveState').textContent = 'Local drafts unavailable · Save project file';
+  }
   sync();fit();status('Ready. Create a solid, upload a sketch reference, or start a sculpt.');
 }catch(e){status(e.message,true);}finally{showBusy(false);}
